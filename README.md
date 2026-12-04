@@ -43,7 +43,7 @@ O escopo desta etapa não inclui diagnóstico clínico, classificação de lesõ
 Foi selecionada a base **ISIC 2018 Challenge — Task 1: Lesion Segmentation**, por disponibilizar imagens dermatoscópicas e máscaras de referência da região das lesões.
 
 - [Descrição oficial da Task 1](https://challenge.isic-archive.com/landing/2018/45/)
-- [Página oficial de downloads](https://challenge.isic-archive.com/data/)
+- [Página oficial de downloads](https://challenge.isic-archive.com/data/#2018)
 
 | Conjunto | Imagens | Finalidade neste projeto |
 | --- | ---: | --- |
