@@ -34,7 +34,7 @@ A entrada é a máscara do **Otsu no canal S** (decisão da Parte 2), calculada 
 | --- | ---: | --- |
 | Validação | 100 | Todos os experimentos e a escolha dos parâmetros |
 
-Dice médio da máscara bruta nas 100 imagens: **0,7936**. É o valor do Otsu no canal S com gaussiano σ = 8 e sem a vinheta, o mesmo que consta em `bateria_ranking.csv` da Parte 2; o `otsu_por_imagem.csv` traz 0,7860 porque foi gerado com σ = 4.
+Dice médio da máscara bruta nas 100 imagens: **0,7936**. É o valor do Otsu no canal S com gaussiano σ = 8 e sem a vinheta, o mesmo que consta em `experimentos_ranking.csv` da Parte 2; o `otsu_por_imagem.csv` traz 0,7860 porque foi gerado com σ = 4.
 
 ## 3. Ambiente e execução
 
@@ -302,7 +302,8 @@ Nas referências, a suavização com K = 8 reduz em média **72,6 %** a energia 
 | `segmentation.py` | Segmentação da Parte 2 (canais, suavização, vinheta, Otsu e crescimento de regiões) e `SegmentationConfig` |
 | `postprocessing.py` | Parte 3: etapas de refinamento, suavizadores, medidas, `SELECTED_CONFIG` e `full_workflow` |
 | `evaluation.py` | `SegmentationMetrics` (Dice, Jaccard e demais) e `overlay_contours` |
-| `dataset.py` | Pares imagem/referência, validação e cache das imagens processadas |
+| `dataset.py` | Fontes dos ZIPs (Drive ou pasta local), pares imagem/referência, validação e cache das imagens processadas |
+| `experiment.py` | Ciclo de vida dos experimentos (`Experiment`, máquina de estados), `SampleSet` e avaliação em lote; usado pelas Partes 2 e 3 |
 | `tests.py` | Testes de todos os módulos |
 | `03_posprocessamento.ipynb` | Passo a passo, experimentos (exclusivos da Parte 3) e resultados |
 | `resultados_posprocessamento/` | CSVs e figuras dos experimentos |
@@ -333,11 +334,11 @@ stateDiagram-v2
     e2 --> [*]
 ```
 
-**O que já existe:** os estados e as configurações das três etapas; as métricas (`SegmentationMetrics`, com o Jaccard com limiar oficial da ISIC); a validação e o cache do dataset (`dataset.py`); os experimentos da Parte 3 como exemplo de execução e de agregação com `pandas` (ciclo de vida `PREPARAR → EXECUTAR → AGREGAR → SALVAR → PLOTAR`, que pode ser reaproveitado).
+**O que já existe:** os estados e as configurações das três etapas; as métricas (`SegmentationMetrics`, com o Jaccard com limiar oficial da ISIC); a validação e o cache do dataset (`dataset.py`); a infraestrutura de experimentos (`experiment.py`: ciclo de vida `PREPARAR → EXECUTAR → AGREGAR → SALVAR → PLOTAR`, `SampleSet` e `evaluate_candidates`, que avalia várias máquinas sobre as mesmas amostras), com exemplos de uso nos notebooks 02 e 03.
 
 **O que falta (trabalho da Parte 4):** a execução em lote com combinações de técnicas, as estatísticas descritivas, os gráficos e tabelas comparativas e a análise global das falhas.
 
-**Atenção:** as classes do pós-processamento (`Stage`, `Smoother`, `Measure`...) estão em `postprocessing.py`, mas os experimentos e a análise de falhas moram no notebook 03; copie a estrutura dele se precisar de algo parecido.
+**Atenção:** as classes do pós-processamento (`Stage`, `Smoother`, `Measure`...) estão em `postprocessing.py`, mas os experimentos e a análise de falhas da Parte 3 moram no notebook 03; use a estrutura dele (subclasses de `Experiment`) como modelo.
 
 ## 11. Referências
 
