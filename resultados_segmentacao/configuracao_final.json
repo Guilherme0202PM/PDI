@@ -1,0 +1,28 @@
+{
+    "preprocessamento": {
+        "tamanho": 1024,
+        "kernel_size": 9,
+        "threshold": 40,
+        "radius": 1,
+        "formato": "rect",
+        "metodo": "navier_stokes"
+    },
+    "metodo_final": "otsu",
+    "otsu": {
+        "canal": "S",
+        "remover_vinheta": true,
+        "suavizacao": {
+            "filtro": "gaussiano",
+            "param": 8
+        }
+    },
+    "crescimento": {
+        "canal": "B",
+        "remover_vinheta": false,
+        "suavizacao": {
+            "filtro": "gaussiano",
+            "param": 8
+        },
+        "tolerancia": 48
+    }
+}
