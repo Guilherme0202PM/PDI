@@ -2,7 +2,8 @@ opencv-python-headless==5.1.0.95
 numpy==2.5.5
 matplotlib==3.11.2
 pandas==3.1.2
-# apenas para executar o notebook 03_posprocessamento.ipynb
+tqdm==4.70.1  # barra de progresso dos notebooks (opcional nos módulos)
+# para executar os notebooks fora do Colab (ver readme_parte3.md)
 nbformat==5.11.1
 nbclient==0.11.0
 ipykernel==7.4.0
