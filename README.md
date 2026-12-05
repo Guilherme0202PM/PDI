@@ -114,11 +114,11 @@ A implementação foi desenvolvida em Python, utilizando o Google Colab e biblio
 
 ### Como reproduzir
 
-1. Abrir o notebook `01_Preprocessamento.ipynb` no Google Colab.
+1. Abrir o notebook `01_Preprocessamento.ipynb` no Google Colab (ou localmente, com os ZIPs da ISIC em `dados/` e as dependências de `requirements.txt`).
 2. Obter permissão de leitura na pasta compartilhada do dataset ou disponibilizar os seis ZIPs oficiais em outra pasta e informar seu identificador em `FOLDER_ID`.
-3. Executar a célula de autenticação e autorizar a conta Google.
+3. No Colab, autorizar a conta Google quando a primeira célula pedir; localmente, a autenticação não é necessária.
 4. Executar as células de aquisição, organização e validação, seguidas das células de pré-processamento e experimentação, na ordem apresentada.
-5. Ao final, executar as células de exportação para gerar o arquivo `resultados_preprocessamento.zip`.
+5. Ao final, no Colab, a última célula gera e baixa o arquivo `resultados_preprocessamento.zip`; localmente, os resultados ficam na pasta `resultados_preprocessamento/`. Com `RERUN_EXPERIMENTS = False`, os CSVs já salvos são reaproveitados e só as figuras são refeitas.
 
 Os experimentos não requerem GPU, treinamento de modelos ou redes neurais. As sementes utilizadas na geração dos pelos e na seleção aleatória das amostras são registradas no notebook. Tempos de processamento podem variar conforme o ambiente de execução.
 
@@ -549,26 +549,19 @@ Com base na análise de sensibilidade, na busca em grade e na confirmação ampl
 | Inpainting | Telea | Navier-Stokes |
 | Raio | 3 | 1 |
 
-A função `remover_pelos()` mantém valores padrão da configuração inicial no notebook, por razões experimentais. Para reproduzir a configuração selecionada, devem ser informados explicitamente os parâmetros otimizados, como ocorre nas últimas células:
+A remoção de pelos está em `preprocessing.py` (`RemoveHair`); a configuração escolhida é `SELECTED_PREPROCESSING` e a inicial, `INITIAL_PREPROCESSING`. Para aplicá-la a uma imagem:
 
 ```python
+from preprocessing import PREPROCESSING, Sample
+
 imagem = cv2.imread(caminho_da_imagem)
-imagem = padronizar_imagem(imagem, tamanho=1024)
+resultado = PREPROCESSING.execute(Sample(image=imagem))  # padroniza (1024 px) e remove os pelos
 
-resultado = remover_pelos(
-    imagem,
-    kernel_size=9,
-    threshold=40,
-    radius=1,
-    formato="rect",
-    metodo="navier_stokes"
-)
-
-imagem_preprocessada = resultado["resultado"]
-mascara_pelos = resultado["mascara_pelos"]
+imagem_preprocessada = resultado.image
+mascara_pelos = resultado.hair_mask
 ```
 
-A execução utiliza as funções definidas no próprio notebook. A imagem resultante permanece colorida (BGR, conforme a representação do OpenCV).
+A imagem resultante permanece colorida (BGR, conforme a representação do OpenCV). O notebook mostra o passo a passo (cinza, fechamento, black-hat, máscara e inpainting) com `RemoveHair.analyze`.
 
 ### Decisão sobre redução de ruído e melhoria de contraste
 
