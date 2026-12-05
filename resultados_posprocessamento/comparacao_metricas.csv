@@ -1,0 +1,4 @@
+versao,dice_media,dice_desvio,jaccard_media,jaccard_desvio,sensibilidade_media,sensibilidade_desvio,especificidade_media,especificidade_desvio
+bruta,0.7936,0.2333,0.7077,0.264,0.8112,0.2052,0.9409,0.1206
+refinada,0.8243,0.2328,0.7509,0.2577,0.8021,0.2379,0.9656,0.1174
+refinada+suavizada,0.8243,0.2336,0.7512,0.2586,0.8013,0.2389,0.9668,0.1154
