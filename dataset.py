@@ -80,33 +80,76 @@ class Version(Enum):
         return self in (Version.STANDARDIZED, Version.HAIRLESS)
 
 
-def load_pairs(images_dir: Path | str, references_dir: Path | str) -> pd.DataFrame:
-    """Associa `ISIC_X.jpg` a `ISIC_X_segmentation.png` pelo identificador."""
-    images_dir, references_dir = Path(images_dir), Path(references_dir)
-    rows = [_pair_row(image, references_dir) for image in sorted(images_dir.rglob(IMAGE_PATTERN))]
-    return pd.DataFrame([row for row in rows if row], columns=list(Column.ALL))
+def load_pairs(images_dir: Path | str, references_dir: Path | str, log: Log | None = None) -> pd.DataFrame:
+    """Associa `ISIC_X.jpg` a `ISIC_X_segmentation.png` pelo identificador; `log` recebe o relatório da contagem."""
+    images = sorted(Path(images_dir).rglob(IMAGE_PATTERN))
+    references = {path.name: path for path in Path(references_dir).rglob("*" + REFERENCE_SUFFIX)}
+    rows = filter(None, (_pair_row(image, references) for image in images))
+    pairs = pd.DataFrame(list(rows), columns=list(Column.ALL))
+    _report_pairs(log or _discard, len(images), len(references), len(pairs))
+    return pairs
 
 
-def _pair_row(image: Path, references_dir: Path) -> dict | None:
-    reference = next(references_dir.rglob(image.stem + REFERENCE_SUFFIX), None)
+def _discard(message: str) -> None:
+    """Destino padrão do relatório: não mostra nada."""
+
+
+def _pair_row(image: Path, references: dict[str, Path]) -> dict | None:
+    reference = references.get(image.stem + REFERENCE_SUFFIX)
     if reference is None:
         return None
     return {Column.ID: image.stem, Column.IMAGE: str(image), Column.MASK: str(reference)}
 
 
-def is_valid_pair(image_path: str, reference_path: str) -> bool:
-    """Lê as duas, confere que têm o mesmo tamanho e que a referência é binária (0/255)."""
-    image = cv2.imread(image_path, cv2.IMREAD_COLOR)
-    reference = cv2.imread(reference_path, cv2.IMREAD_GRAYSCALE)
-    if image is None or reference is None:
-        return False
-    return image.shape[:2] == reference.shape and bool(np.isin(reference, BINARY_VALUES).all())
+def _report_pairs(log: Log, n_images: int, n_references: int, n_pairs: int) -> None:
+    log(f"Total de imagens: {n_images}")
+    log(f"Total de máscaras: {n_references}")
+    log(f"Pares encontrados: {n_pairs}")
+    log(f"Imagens sem máscara: {n_images - n_pairs}")
+
+
+class Inspection:
+    """Colunas do relatório de `inspect_pairs` (nomes em português, como nos demais resultados)."""
+
+    IMAGE_OK, REFERENCE_OK, SAME_SIZE, BINARY = "imagem_valida", "mascara_valida", "mesmas_dimensoes", "mascara_binaria"
+    HEIGHT, WIDTH, VALID = "altura", "largura", "valido"
+
+
+def _same_size(image: np.ndarray | None, reference: np.ndarray | None) -> bool:
+    return image is not None and reference is not None and image.shape[:2] == reference.shape
+
+
+def _is_binary(reference: np.ndarray | None) -> bool:
+    return reference is not None and bool(np.isin(reference, BINARY_VALUES).all())
+
+
+def _inspect_row(row: pd.Series) -> dict:
+    image = cv2.imread(row[Column.IMAGE], cv2.IMREAD_COLOR)
+    reference = cv2.imread(row[Column.MASK], cv2.IMREAD_GRAYSCALE)
+    same_size, binary = _same_size(image, reference), _is_binary(reference)
+    height, width = (None, None) if image is None else image.shape[:2]
+    return {
+        Column.ID: row[Column.ID],
+        Inspection.IMAGE_OK: image is not None,
+        Inspection.REFERENCE_OK: reference is not None,
+        Inspection.SAME_SIZE: same_size,
+        Inspection.BINARY: binary,
+        Inspection.HEIGHT: height,
+        Inspection.WIDTH: width,
+        Inspection.VALID: image is not None and same_size and binary,
+    }
+
+
+def inspect_pairs(pairs: pd.DataFrame, progress: Progress | None = None) -> pd.DataFrame:
+    """Relatório por par: leitura, dimensões iguais, referência binária (0/255), altura e largura."""
+    rows = track(pairs.iterrows(), progress)
+    return pd.DataFrame([_inspect_row(row) for _, row in rows])
 
 
 def validate_pairs(pairs: pd.DataFrame, progress: Progress | None = None) -> list[str]:
     """Identificadores dos pares com problema (ilegível, tamanhos diferentes ou referência não binária)."""
-    rows = track(pairs.iterrows(), progress)
-    return [row[Column.ID] for _, row in rows if not is_valid_pair(row[Column.IMAGE], row[Column.MASK])]
+    report = inspect_pairs(pairs, progress)
+    return report.loc[~report[Inspection.VALID].astype(bool), Column.ID].tolist()
 
 
 class PreprocessedCache:
