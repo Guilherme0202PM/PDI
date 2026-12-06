@@ -220,5 +220,5 @@ Os 8 piores casos são todos "região errada" com o mesmo mecanismo: a pele é m
 | `integration_results/failures/` | `failures.csv` (métricas + características + categoria por imagem), `categories.csv`, `correlations.csv`, `feature_bins.csv`, `category_features.csv` e a galeria dos piores casos |
 | `integration_results/sensitivity/` | `sensitivity.csv`, `sensitivity_ranges.csv` e o painel de sensibilidade |
 | `integration_results/examples/` | `good_detections.png` (melhor imagem por condição difícil) e as trilhas etapa a etapa dos exemplos escolhidos pelos dados e da pior imagem do teste |
-| `integration_results/animations/` | `pipeline_steps` (melhor exemplo da validação), `pipeline_steps_hair` (imagem típica, com pelos), `pipeline_steps_low_contrast` (teste, baixo contraste) e `contributions_otsu`, cada um em MP4 e em GIF leve (`video_to_gif`) |
+| `integration_results/animations/` | `pipeline_steps` (melhor exemplo da validação), `pipeline_steps_hair` (imagem típica, com pelos), `pipeline_steps_low_contrast` (teste, baixo contraste), `pipeline_steps_grid` (quatro condições difíceis do teste ao mesmo tempo, cada uma com o seu medidor de Dice) e `contributions_otsu`, cada um em MP4 e em GIF leve (`video_to_gif`) |
 | `integration_results/environment.json` | ambiente e argumentos da última execução |

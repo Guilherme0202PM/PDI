@@ -158,6 +158,84 @@ class PipelineScene(Scene):
         return VGroup(frame, always_redraw(fill), value, label)
 
 
+GRID_PICTURE_HEIGHT, GRID_PICTURE_WIDTH = 2.35, 3.2
+GRID_METER_WIDTH = 0.22
+GRID_CENTERS = ((-1.6, 1.3), (3.55, 1.3), (-1.6, -1.85), (3.55, -1.85))
+GRID_STEP_FONT, GRID_LABEL_FONT, GRID_VALUE_FONT = 14, 15, 20
+
+
+def grid_picture(picture: np.ndarray, center: tuple[float, float]) -> ImageMobject:
+    mobject = ImageMobject(picture).set_height(GRID_PICTURE_HEIGHT)
+    if mobject.width > GRID_PICTURE_WIDTH:
+        mobject.set_width(GRID_PICTURE_WIDTH)
+    return mobject.move_to(RIGHT * center[0] + UP * center[1])
+
+
+def grid_meter(tracker: ValueTracker, center: tuple[float, float]) -> VGroup:
+    x = center[0] + GRID_PICTURE_WIDTH / 2 + 0.3
+    frame = Rectangle(width=GRID_METER_WIDTH, height=GRID_PICTURE_HEIGHT, stroke_color=TEXT_MUTED, stroke_width=1.5)
+    frame.move_to(RIGHT * x + UP * center[1])
+    bottom = frame.get_bottom()
+
+    def fill() -> Rectangle:
+        height = max(1e-3, tracker.get_value() * GRID_PICTURE_HEIGHT)
+        bar = Rectangle(width=GRID_METER_WIDTH, height=height, fill_color=AQUA, fill_opacity=0.9, stroke_width=0)
+        return bar.move_to(bottom + UP * height / 2)
+
+    value = always_redraw(
+        lambda: Text(f"{tracker.get_value():.3f}", font_size=GRID_VALUE_FONT, color=TEXT_LIGHT).next_to(
+            frame, RIGHT, buff=0.1, aligned_edge=UP
+        )
+    )
+    return VGroup(frame, always_redraw(fill), value)
+
+
+class GridPipelineScene(Scene):
+    examples: list[tuple[str, list[AnimationFrame]]] = []
+
+    def construct(self) -> None:
+        self.camera.background_color = BACKGROUND
+        reference = self.examples[0][1]
+        steps = VGroup(
+            *(
+                Text(f"{i}. {frame.title}", font_size=GRID_STEP_FONT, color=TEXT_MUTED)
+                for i, frame in enumerate(reference)
+            )
+        )
+        steps.arrange(DOWN, aligned_edge=LEFT, buff=0.14).to_edge(LEFT, buff=0.3).shift(DOWN * 0.2)
+        title = Text(reference[0].title, font_size=26, color=TEXT_LIGHT).to_edge(UP, buff=0.2)
+        trackers = [ValueTracker(0.0) for _ in self.examples]
+        pictures, labels, meters = [], [], []
+        for (label, frames), center, tracker in zip(self.examples, GRID_CENTERS, trackers):
+            picture = grid_picture(frames[0].picture, center)
+            pictures.append(picture)
+            labels.append(Text(label, font_size=GRID_LABEL_FONT, color=TEXT_MUTED).next_to(picture, DOWN, buff=0.08))
+            meters.append(grid_meter(tracker, center))
+        self.play(FadeIn(steps), FadeIn(title), *(FadeIn(p) for p in pictures), *(FadeIn(t) for t in labels))
+        steps[0].set_color(HIGHLIGHT)
+        meters_shown = False
+        for index in range(1, len(reference)):
+            animations = [
+                Transform(title, Text(reference[index].title, font_size=26, color=TEXT_LIGHT).to_edge(UP, buff=0.2)),
+                steps[index].animate.set_color(HIGHLIGHT),
+                steps[index - 1].animate.set_color(TEXT_LIGHT),
+            ]
+            new_pictures = []
+            for (_, frames), center, tracker, picture in zip(self.examples, GRID_CENTERS, trackers, pictures):
+                new_picture = grid_picture(frames[index].picture, center)
+                animations.append(FadeTransform(picture, new_picture))
+                new_pictures.append(new_picture)
+                if frames[index].dice is not None:
+                    animations.append(tracker.animate.set_value(frames[index].dice))
+            if not meters_shown and any(frames[index].dice is not None for _, frames in self.examples):
+                self.play(*(FadeIn(m) for m in meters), run_time=0.4)
+                meters_shown = True
+            self.play(*animations, run_time=STEP_SECONDS)
+            pictures = new_pictures
+            self.wait(HOLD_SECONDS)
+        self.wait(2)
+
+
 class ContributionScene(Scene):
     path: pd.DataFrame = pd.DataFrame()
     method: str = ""
@@ -250,6 +328,18 @@ def render_pipeline_animation(
     quality: str = "low_quality",
 ) -> Path:
     scene = type("PipelineSteps", (PipelineScene,), {"frames": animation_frames(frames), "image_name": image_name})
+    return render(scene, output_dir, name, file_format, quality)
+
+
+def render_grid_animation(
+    examples: Sequence[tuple[str, Sequence[TraceFrame]]],
+    output_dir: Path | str,
+    name: str = "pipeline_steps_grid",
+    file_format: str = "mp4",
+    quality: str = "medium_quality",
+) -> Path:
+    prepared = [(label, animation_frames(frames)) for label, frames in examples]
+    scene = type("GridPipelineSteps", (GridPipelineScene,), {"examples": prepared})
     return render(scene, output_dir, name, file_format, quality)
 
 
