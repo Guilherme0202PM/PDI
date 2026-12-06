@@ -1,0 +1,693 @@
+"""Testes dos módulos reaproveitáveis (motor de estados, avaliação, pré-processamento, segmentação, dataset
+e pós-processamento).  Uso:  python tests.py   (também roda com pytest)
+
+Os testes da Parte 3 usam formas sintéticas; os da Parte 2 conferem a configuração final versionada.
+"""
+
+import json
+import tempfile
+from dataclasses import FrozenInstanceError, dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pandas as pd
+
+from dataset import Column, PreprocessedCache, Version, load_pairs, validate_pairs
+from evaluation import BASIC_METRICS, JACCARD_THRESHOLD, Color, SegmentationMetrics, overlay_contours
+from postprocessing import (
+    SELECTED_CONFIG,
+    CentralCriterion,
+    Closing,
+    Components,
+    DouglasPeucker,
+    FillHoles,
+    FourierDescriptors,
+    Gaussian,
+    LargestCriterion,
+    Opening,
+    RasterMedian,
+    SelectRegion,
+    compute_measures,
+    full_workflow,
+    refinement,
+)
+from preprocessing import (
+    MASK_ON,
+    SELECTED_PREPROCESSING,
+    ElementShape,
+    InpaintMethod,
+    RemoveHair,
+    Sample,
+    Standardize,
+    extract_contour,
+    preprocess,
+)
+from segmentation import (
+    CHANNEL_POLARITY,
+    SELECTED_SEGMENTATION,
+    Channel,
+    ExcludeVignette,
+    ExtractChannel,
+    GrowRegion,
+    OtsuThreshold,
+    Polarity,
+    SegmentationConfig,
+    Smoothing,
+    SmoothingKind,
+    SmoothChannel,
+    extract_channel,
+    extract_channels,
+    vignette_mask,
+)
+from state_machine import InvalidMachine, NoTransition, State, StateMachine, StepLimitExceeded, UnknownState
+
+SKIN_BGR, LESION_BGR = (150, 170, 220), (40, 60, 110)
+
+
+# ============================================================================
+# Motor de máquina de estados
+# ============================================================================
+LOW_LIMIT = 5
+
+
+@dataclass(frozen=True)
+class Add(State[int]):
+    value: int
+
+    @property
+    def name(self) -> str:
+        return f"Add({self.value})"
+
+    def execute(self, context: int) -> int:
+        return context + self.value
+
+
+class Double(State[int]):
+    def execute(self, context: int) -> int:
+        return context * 2
+
+
+def raises(exception, function) -> bool:
+    try:
+        function()
+    except exception:
+        return True
+    return False
+
+
+def branching() -> StateMachine[int]:
+    """inicio --(par)--> metade | --(sempre)--> dobro; os dois terminam em fim."""
+    m = StateMachine("Branching")
+    start = m.add_state(Add(0), "start", initial=True)
+    half = m.add_state(Add(-1), "minus_one")
+    double = m.add_state(Double(), "double")
+    end = m.add_state(Add(100), "end", final=True)
+    m.add_transition(start, half, lambda c: c % 2 == 0, label="even")
+    m.add_transition(start, double)
+    m.add_transition(half, end).add_transition(double, end)
+    return m
+
+
+def test_linear_runs_in_list_order():
+    assert StateMachine.linear([Add(1), Double()]).execute(3) == 8  # (3+1)*2
+    assert StateMachine.linear([Double(), Add(1)]).execute(3) == 7  # 3*2+1
+
+
+def test_steps_returns_the_state_trail():
+    steps = list(StateMachine.linear([Add(1), Double(), Add(10)]).steps(0))
+    assert [p.name for p in steps] == ["Add(1)", "Double", "Add(10)"]
+    assert [p.context for p in steps] == [1, 2, 12]
+    assert steps[-1].transition is None and steps[0].transition.target == "Double"
+
+
+def test_execute_and_steps_give_the_same_result():
+    m = StateMachine.linear([Add(2), Double(), Add(3)])
+    assert m.execute(5) == list(m.steps(5))[-1].context
+
+
+def test_repeated_names_get_a_suffix():
+    names = [p.name for p in StateMachine.linear([Double(), Double(), Double()]).steps(1)]
+    assert names == ["Double", "Double#2", "Double#3"]
+
+
+def test_guard_chooses_the_branch():
+    m = branching()
+    assert m.execute(4) == 4 - 1 + 100  # par: passa por menos_um
+    assert m.execute(3) == 3 * 2 + 100  # ímpar: cai na transição sem guarda
+
+
+def test_first_true_guard_wins():
+    m = StateMachine()
+    a = m.add_state(Add(0), "a", initial=True)
+    x = m.add_state(Add(1), "x", final=True)
+    y = m.add_state(Add(2), "y", final=True)
+    m.add_transition(a, x, lambda c: True).add_transition(a, y, lambda c: True)
+    assert m.execute(0) == 1
+
+
+def test_start_can_be_chosen():
+    m = StateMachine.linear([Add(1), Double(), Add(10)])
+    assert m.execute(5, start="Double") == 20
+
+
+def test_final_state_stops_even_with_outgoing_transition():
+    m = StateMachine()
+    a = m.add_state(Add(1), "a", initial=True, final=True)
+    b = m.add_state(Add(100), "b", final=True)
+    m.add_transition(a, b)
+    assert m.execute(0) == 1
+
+
+def test_machine_is_a_state_and_can_be_nested():
+    inner = StateMachine.linear([Add(1), Double()], name="Inner")
+    outer = StateMachine.linear([Add(10), inner, Add(1)], name="Outer")
+    assert outer.execute(0) == (10 + 1) * 2 + 1
+    assert [p.name for p in outer.steps(0)] == ["Add(10)", "Inner", "Add(1)"]
+
+
+def test_original_context_is_not_modified():
+    input_value = 7
+    StateMachine.linear([Add(1), Double()]).execute(input_value)
+    assert input_value == 7
+
+
+def test_observers_see_entry_and_exit():
+    events = []
+    m = StateMachine.linear([Add(1), Double()])
+    m.on_enter(lambda name, c: events.append(("entra", name, c)))
+    m.on_exit(lambda name, c: events.append(("sai", name, c)))
+    m.execute(3)
+    assert events == [("entra", "Add(1)", 3), ("sai", "Add(1)", 4), ("entra", "Double", 4), ("sai", "Double", 8)]
+
+
+def test_no_valid_transition_raises():
+    m = StateMachine()
+    a = m.add_state(Add(0), "a", initial=True)
+    b = m.add_state(Add(0), "b", final=True)
+    m.add_transition(a, b, lambda c: False)
+    assert raises(NoTransition, lambda: m.execute(0))
+
+
+def test_infinite_loop_is_interrupted():
+    m = StateMachine(max_steps=LOW_LIMIT)
+    a = m.add_state(Add(1), "a", initial=True)
+    m.add_state(Add(0), "end", final=True)
+    m.add_transition(a, a)
+    assert raises(StepLimitExceeded, lambda: m.execute(0))
+
+
+def test_unknown_state_and_duplicate_name():
+    m = StateMachine.linear([Add(1)])
+    assert raises(UnknownState, lambda: m.add_transition("Add(1)", "does_not_exist"))
+    assert raises(UnknownState, lambda: m.execute(0, start="does_not_exist"))
+    assert raises(InvalidMachine, lambda: m.add_state(Add(1)))
+    assert raises(InvalidMachine, lambda: StateMachine.linear([]))
+
+
+def test_validate_accepts_correct_machines():
+    assert branching().validate() is not None
+    assert StateMachine.linear([Add(1), Double()]).validate() is not None
+
+
+def test_validate_reports_each_kind_of_problem():
+    unmarked = StateMachine()
+    unmarked.add_state(Add(0), "a")
+    assert raises(InvalidMachine, unmarked.validate)
+
+    stray = StateMachine()
+    stray.add_state(Add(0), "a", initial=True, final=True)
+    stray.add_state(Add(0), "orphan")
+    assert raises(InvalidMachine, stray.validate)  # estado inalcançável
+
+    dead_end = StateMachine()
+    a = dead_end.add_state(Add(0), "a", initial=True)
+    b = dead_end.add_state(Add(0), "b")
+    dead_end.add_state(Add(0), "end", final=True)
+    dead_end.add_transition(a, b)
+    assert raises(InvalidMachine, dead_end.validate)  # b não é final e não tem saída
+
+    shadowed = StateMachine()
+    a = shadowed.add_state(Add(0), "a", initial=True)
+    x = shadowed.add_state(Add(0), "x", final=True)
+    y = shadowed.add_state(Add(0), "y", final=True)
+    shadowed.add_transition(a, x).add_transition(a, y, lambda c: True)
+    assert raises(InvalidMachine, shadowed.validate)  # a transição para y nunca dispara
+
+
+def test_mermaid_describes_states_and_guards():
+    text = branching().to_mermaid()
+    assert text.startswith("stateDiagram-v2")
+    assert 'state "start" as e0' in text and "[*] --> e0" in text
+    assert "e0 --> e1 : even" in text and "e3 --> [*]" in text
+
+
+# ============================================================================
+# Pós-processamento (formas sintéticas)
+# ============================================================================
+SIDE = 600
+SHAPE = (SIDE, SIDE)
+CENTER = (SIDE // 2, SIDE // 2)
+RADIUS = 150
+STAR_LOBES, STAR_AMPLITUDE, STAR_POINTS = 10, 0.15, 2000
+ELLIPSE_ANGLES = (0, 30, 77, 120)
+SYMMETRY_TOLERANCE = 0.02
+AREA_TOLERANCE = 0.02
+BRIDGE_KERNEL = 7
+
+
+def make_ellipse(a, b, angle=0, center=CENTER):
+    mask = np.zeros(SHAPE, np.uint8)
+    cv2.ellipse(mask, center, (a, b), angle, 0, 360, MASK_ON, -1)
+    return mask
+
+
+def make_star(lobes=STAR_LOBES, amplitude=STAR_AMPLITUDE, radius=RADIUS):
+    t = np.linspace(0, 2 * np.pi, STAR_POINTS, endpoint=False)
+    r = radius * (1 + amplitude * np.sin(lobes * t))
+    mask = np.zeros(SHAPE, np.uint8)
+    points = np.stack([CENTER[0] + r * np.cos(t), CENTER[1] + r * np.sin(t)], axis=1).astype(np.int32)
+    cv2.fillPoly(mask, [points], MASK_ON)
+    return mask
+
+
+def two_squares_with_bridge():
+    """Quadrados ligados por uma ponte de 3 px: abertura e fechamento dão resultados diferentes."""
+    mask = np.zeros((80, 80), np.uint8)
+    mask[10:30, 10:30] = MASK_ON
+    mask[10:30, 36:56] = MASK_ON
+    mask[18:21, 30:36] = MASK_ON
+    return mask
+
+
+def measures(mask):
+    return compute_measures(Sample(mask=mask))
+
+
+# ------------------------------------------------------------------ medidas
+def test_circle_is_symmetric_and_smooth():
+    m = measures(make_ellipse(RADIUS, RADIUS))
+    assert m.asymmetry.mean < 0.01 and m.asymmetry.rotation_180 < 0.01
+    assert m.irregularity.solidity > 0.99 and m.irregularity.hf_energy < 1e-3
+
+
+def test_asymmetry_is_rotation_invariant():
+    # elipse é simétrica nos dois eixos principais, qualquer que seja o ângulo
+    for angle in ELLIPSE_ANGLES:
+        assert measures(make_ellipse(200, 80, angle)).asymmetry.mean < SYMMETRY_TOLERANCE
+
+
+def test_droplet_is_only_asymmetric_on_minor_axis():
+    droplet = make_ellipse(120, 120) | make_ellipse(60, 60, center=(420, 300))
+    a = measures(droplet).asymmetry
+    assert a.major_axis < 0.01 and a.minor_axis > 0.1
+
+
+def test_star_is_more_irregular_than_circle():
+    circle, star = measures(make_ellipse(RADIUS, RADIUS)).irregularity, measures(make_star()).irregularity
+    assert star.compactness > circle.compactness and star.solidity < circle.solidity
+    assert star.hf_energy > 10 * circle.hf_energy
+
+
+# ------------------------------------------------------------------ suavização
+def test_smoothing_reduces_irregularity_and_keeps_area():
+    sample = Sample(mask=make_star())
+    before = compute_measures(sample).irregularity
+    for smoother in (Gaussian(8), FourierDescriptors(6)):
+        after = compute_measures(smoother.execute(sample)).irregularity
+        assert after.hf_energy < before.hf_energy
+        assert abs(after.area / before.area - 1) < AREA_TOLERANCE
+
+
+def test_all_smoothers_keep_image_shape():
+    sample = Sample(mask=make_star())
+    for smoother in (Gaussian(4), FourierDescriptors(8), DouglasPeucker(5), RasterMedian(15)):
+        smoothed = smoother.execute(sample)
+        assert smoothed.mask.shape == sample.mask.shape
+        assert abs(np.count_nonzero(smoothed.mask) / np.count_nonzero(sample.mask) - 1) < 0.05
+        assert smoother.name and smoother.technique
+
+
+def test_sample_is_immutable_and_smoothing_does_not_modify_original():
+    sample = Sample(mask=make_star())
+    snapshot = sample.mask.copy()
+    Gaussian(8).execute(sample)
+    assert np.array_equal(sample.mask, snapshot) and sample.provided_contour is None
+
+
+# ------------------------------------------------------------------ refinamento
+def test_holes_and_islands():
+    mask = make_ellipse(RADIUS, RADIUS)
+    expected = np.count_nonzero(mask)
+    mask[280:320, 280:320] = 0  # buraco
+    mask[10:30, 10:30] = MASK_ON  # ilha
+    result = refinement([FillHoles(), SelectRegion(LargestCriterion())]).execute(Sample(mask=mask)).mask
+    assert result[CENTER[1], CENTER[0]] == MASK_ON and result[20, 20] == 0
+    assert np.count_nonzero(result) == expected
+
+
+def test_central_criterion_prefers_the_center_component():
+    mask = np.zeros(SHAPE, np.uint8)
+    cv2.circle(mask, CENTER, 40, MASK_ON, -1)  # pequeno, no centro
+    cv2.circle(mask, (80, 80), 70, MASK_ON, -1)  # maior, no canto
+    largest = SelectRegion(LargestCriterion()).transform(mask)
+    central = SelectRegion(CentralCriterion()).transform(mask)
+    assert largest[80, 80] == MASK_ON and central[CENTER[1], CENTER[0]] == MASK_ON
+
+
+def test_avoid_border_prefers_component_not_touching_border():
+    mask = np.zeros(SHAPE, np.uint8)
+    mask[:, :200] = MASK_ON  # grande, encostado na borda
+    cv2.circle(mask, (400, 300), 40, MASK_ON, -1)  # menor, livre
+    default = SelectRegion(CentralCriterion(min_fraction=0.0)).transform(mask)
+    avoiding = SelectRegion(CentralCriterion(min_fraction=0.0, avoid_border=True)).transform(mask)
+    assert default[300, 100] == 0 and avoiding[300, 400] == MASK_ON
+
+
+def test_components_counts_regions_and_borders():
+    mask = np.zeros((50, 50), np.uint8)
+    mask[0:10, 0:10] = MASK_ON
+    mask[20:30, 20:30] = MASK_ON
+    components = Components.from_mask(mask)
+    assert components.count == 2 and components.touch_border().sum() == 1
+
+
+def test_list_order_changes_the_result():
+    sample = Sample(mask=two_squares_with_bridge())
+    open_then_close = refinement([Opening(BRIDGE_KERNEL), Closing(BRIDGE_KERNEL)]).execute(sample).mask
+    close_then_open = refinement([Closing(BRIDGE_KERNEL), Opening(BRIDGE_KERNEL)]).execute(sample).mask
+    assert not np.array_equal(open_then_close, close_then_open)
+
+
+def test_empty_refinement_does_not_change_mask():
+    mask = make_star()
+    assert np.array_equal(refinement([]).execute(Sample(mask=mask)).mask, mask)
+
+
+def test_element_shape_uses_opencv_flags():
+    assert (ElementShape.RECTANGLE.value, ElementShape.ELLIPSE.value, ElementShape.CROSS.value) == (
+        cv2.MORPH_RECT,
+        cv2.MORPH_ELLIPSE,
+        cv2.MORPH_CROSS,
+    )
+
+
+# ------------------------------------------------------------------ máquina de estados
+def test_refinement_steps_follow_list_order_and_end_at_execute_result():
+    machine = SELECTED_CONFIG.refinement()
+    sample = Sample(mask=make_star())
+    steps = list(machine.steps(sample))
+    assert [type(p.state) for p in steps] == [type(e) for e in SELECTED_CONFIG.refinement_stages]
+    assert np.array_equal(steps[-1].context.mask, machine.execute(sample).mask)
+
+
+def test_full_workflow_refines_smooths_and_measures():
+    workflow = SELECTED_CONFIG.workflow().validate()
+    sample = Sample(mask=make_star(), reference=make_ellipse(RADIUS, RADIUS))
+    steps = list(workflow.steps(sample))
+    assert [p.name for p in steps] == ["Refinamento", SELECTED_CONFIG.smoother.name, "Medir"]
+    assert steps[-1].context.measures is not None and steps[0].context.measures is None
+    assert 0 < steps[-1].context.metrics().dice <= 1
+
+
+# ------------------------------------------------------------------ métricas
+# ============================================================================
+# Avaliação
+# ============================================================================
+def test_metrics_for_identical_and_disjoint_masks():
+    a = make_ellipse(100, 100)
+    disjoint = make_ellipse(100, 100, center=(CENTER[0] + 250, CENTER[1]))  # dentro da imagem, sem tocar em `a`
+    assert not (a & disjoint).any()
+    same = SegmentationMetrics.from_masks(a, a)
+    assert all(abs(getattr(same, name) - 1) < 1e-6 for name in SegmentationMetrics.names())
+    other = SegmentationMetrics.from_masks(a, disjoint)
+    assert other.dice < 1e-6 and other.jaccard_threshold == 0 and other.sensitivity < 1e-6
+
+
+def test_jaccard_threshold_zeroes_scores_below_the_official_limit():
+    reference = np.zeros(SHAPE, np.uint8)
+    reference[:, :100] = MASK_ON
+    half, most = np.zeros_like(reference), np.zeros_like(reference)
+    half[:, 50:150] = MASK_ON  # Jaccard 1/3
+    most[:, 10:100] = MASK_ON  # Jaccard 0.9
+    assert SegmentationMetrics.from_masks(half, reference).jaccard_threshold == 0
+    scored = SegmentationMetrics.from_masks(most, reference)
+    assert abs(scored.jaccard_threshold - scored.jaccard) < 1e-12 and scored.jaccard > JACCARD_THRESHOLD
+
+
+def test_metrics_as_dict_uses_result_columns_and_respects_the_selection():
+    metrics = SegmentationMetrics.from_masks(make_star(), make_ellipse(RADIUS, RADIUS))
+    assert list(metrics.as_dict()) == [
+        "dice",
+        "jaccard",
+        "jaccard_limiar",
+        "sensibilidade",
+        "especificidade",
+        "acuracia",
+    ]
+    assert list(metrics.as_dict(BASIC_METRICS)) == ["dice", "jaccard", "sensibilidade", "especificidade"]
+
+
+def test_overlay_contours_draws_each_layer_in_its_color_as_rgb():
+    image = np.zeros((100, 100, 3), np.uint8)
+    mask = np.zeros((100, 100), np.uint8)
+    cv2.circle(mask, (50, 50), 20, MASK_ON, -1)
+    overlay = overlay_contours(image, [(mask, Color.RED)], thickness=1)
+    assert overlay.shape == image.shape and tuple(overlay[50, 30]) == Color.RED  # borda do círculo
+    assert not overlay[50, 50].any() and not image.any()  # centro e entrada intactos
+
+
+# ============================================================================
+# Pré-processamento
+# ============================================================================
+def synthetic_image(size=200, lesion_radius=50):
+    """Pele clara com uma lesão escura e mais saturada no centro, e a referência correspondente."""
+    image = np.full((size, size, 3), SKIN_BGR, np.uint8)
+    reference = np.zeros((size, size), np.uint8)
+    cv2.circle(image, (size // 2, size // 2), lesion_radius, LESION_BGR, -1)
+    cv2.circle(reference, (size // 2, size // 2), lesion_radius, MASK_ON, -1)
+    return image, reference
+
+
+def test_standardize_keeps_the_aspect_ratio_and_limits_the_largest_side():
+    sample = Sample(image=np.zeros((300, 600, 3), np.uint8))
+    assert Standardize(100).execute(sample).image.shape == (50, 100, 3)
+
+
+def test_standardize_keeps_the_reference_binary():
+    reference = np.tile(np.arange(256, dtype=np.uint8), (256, 1))
+    result = Standardize(100).execute(Sample(image=np.zeros((256, 256, 3), np.uint8), reference=reference))
+    assert set(np.unique(result.reference)) <= {0, MASK_ON} and result.reference.shape == (100, 100)
+
+
+def test_remove_hair_detects_and_inpaints_a_thin_dark_line():
+    image = np.full((100, 100, 3), SKIN_BGR, np.uint8)
+    cv2.line(image, (10, 50), (90, 50), (20, 20, 20), 2)
+    result = RemoveHair().execute(Sample(image=image))
+    assert result.hair_mask[50, 50] == MASK_ON and result.hair_mask[10, 10] == 0
+    assert np.abs(result.image[50, 50].astype(int) - np.array(SKIN_BGR)).max() < 10
+    assert np.array_equal(result.image_with_hair, image)
+
+
+def test_sample_is_immutable_and_with_mask_resets_derived_fields():
+    sample = Sample(mask=make_star(), provided_contour=np.zeros((4, 2)), measures=object())
+    other = sample.with_mask(make_ellipse(50, 50))
+    assert other.provided_contour is None and other.measures is None and sample.measures is not None
+    try:
+        sample.mask = None
+    except FrozenInstanceError:
+        return
+    raise AssertionError("Sample deveria ser imutável")
+
+
+def test_extract_contour_of_empty_and_filled_masks():
+    assert extract_contour(np.zeros(SHAPE, np.uint8)) is None
+    contour = extract_contour(make_ellipse(RADIUS, RADIUS))
+    assert contour.ndim == 2 and contour.shape[1] == 2 and abs(contour[:, 0].mean() - CENTER[0]) < 1
+
+
+def test_selected_preprocessing_matches_part_1():
+    config = SELECTED_PREPROCESSING
+    assert (config.size, config.kernel_size, config.threshold, config.radius) == (1024, 9, 40, 1)
+    assert config.element_shape is ElementShape.RECTANGLE and config.method is InpaintMethod.NAVIER_STOKES
+
+
+def test_preprocess_reads_files_and_runs_the_machine():
+    image, reference = synthetic_image()
+    with tempfile.TemporaryDirectory() as folder:
+        image_path, reference_path = Path(folder) / "ISIC_0000001.jpg", Path(folder) / "ISIC_0000001_segmentation.png"
+        cv2.imwrite(str(image_path), image)
+        cv2.imwrite(str(reference_path), reference)
+        sample = preprocess(image_path, reference_path)
+    assert max(sample.image.shape[:2]) == SELECTED_PREPROCESSING.size
+    assert sample.reference.shape == sample.image.shape[:2] and sample.hair_mask is not None
+
+
+# ============================================================================
+# Segmentação
+# ============================================================================
+def test_extract_channel_matches_extract_channels_for_every_channel():
+    image = np.random.default_rng(0).integers(0, 256, (40, 50, 3), dtype=np.uint8)
+    channels = extract_channels(image)
+    assert set(channels) == set(Channel)
+    assert all(np.array_equal(extract_channel(image, channel), channels[channel]) for channel in Channel)
+
+
+def test_otsu_separates_a_synthetic_lesion():
+    image, reference = synthetic_image()
+    config = SegmentationConfig.otsu(Channel.S, Smoothing(SmoothingKind.GAUSSIAN, 2))
+    result = config.machine().execute(Sample(image=image, reference=reference))
+    assert SegmentationMetrics.from_masks(result.mask, reference).dice > 0.95
+    assert isinstance(result.threshold, int) and 0 < result.threshold < 255
+
+
+def test_region_growing_recovers_the_lesion_from_the_center_seed():
+    image, reference = synthetic_image()
+    result = (
+        SegmentationConfig.region_growing(Channel.B, tolerance=30)
+        .machine()
+        .execute(Sample(image=image, reference=reference))
+    )
+    assert result.seed == (100, 100) and result.seed_value == LESION_BGR[0]
+    assert SegmentationMetrics.from_masks(result.mask, reference).dice > 0.99
+
+
+def test_region_growing_area_grows_with_the_tolerance():
+    image, _ = synthetic_image()
+    areas = [
+        np.count_nonzero(SegmentationConfig.region_growing(Channel.B, tol).machine().execute(Sample(image=image)).mask)
+        for tol in (10, 60, 200)
+    ]
+    assert areas[0] <= areas[1] <= areas[2] and areas[2] > areas[0]
+
+
+def test_vignette_mask_flags_only_dark_regions_connected_to_the_border():
+    image, _ = synthetic_image()
+    image[:30, :30] = 0  # canto escuro
+    cv2.circle(image, (100, 100), 5, (0, 0, 0), -1)  # mancha escura interna: não é vinheta
+    vignette = vignette_mask(image)
+    assert vignette[5, 5] == MASK_ON and vignette[100, 100] == 0
+    valid = ExcludeVignette().execute(ExtractChannel(Channel.S).execute(Sample(image=image))).valid
+    assert not valid[5, 5] and valid[100, 100]
+
+
+def test_exclude_vignette_is_ignored_when_almost_the_whole_image_is_dark():
+    sample = ExtractChannel(Channel.S).execute(Sample(image=np.zeros((50, 50, 3), np.uint8)))
+    assert ExcludeVignette().execute(sample).valid.all()
+
+
+def test_smoothing_applies_gaussian_and_median():
+    noisy = np.full((60, 60), 100, np.uint8)
+    noisy[30, 30] = 255
+    assert Smoothing(SmoothingKind.MEDIAN, 5).apply(noisy)[30, 30] == 100
+    assert Smoothing(SmoothingKind.GAUSSIAN, 3).apply(noisy).max() < 255
+
+
+def test_config_builds_the_expected_states_in_order():
+    otsu = SegmentationConfig.otsu(Channel.S, Smoothing(SmoothingKind.GAUSSIAN, 8), remove_vignette=True)
+    assert [type(s) for s in otsu.states()] == [ExtractChannel, SmoothChannel, ExcludeVignette, OtsuThreshold]
+    growing = SegmentationConfig.region_growing(Channel.B, 48)
+    assert [type(s) for s in growing.states()] == [ExtractChannel, GrowRegion]
+    assert otsu.machine().validate() is not None and CHANNEL_POLARITY[Channel.S] is Polarity.LIGHT
+
+
+def test_config_describe_uses_the_result_columns():
+    otsu = SegmentationConfig.otsu(Channel.S, Smoothing(SmoothingKind.GAUSSIAN, 8))
+    growing = SegmentationConfig.region_growing(Channel.B, 48, remove_vignette=False)
+    assert otsu.describe() == {"metodo": "otsu", "filtro": "gaussiano", "param": 8, "vinheta": True, "tolerancia": 0}
+    assert growing.describe() == {
+        "metodo": "crescimento",
+        "filtro": "nenhum",
+        "param": 0,
+        "vinheta": False,
+        "tolerancia": 48,
+    }
+
+
+def test_config_json_round_trip_with_the_committed_final_configuration():
+    path = Path("resultados_segmentacao/configuracao_final.json")
+    if not path.exists():
+        return
+    data = json.loads(path.read_text())
+    for method in ("otsu", "crescimento"):
+        config = SegmentationConfig.from_json_dict(method, data[method])
+        assert config.to_json_dict() == data[method]
+    assert SegmentationConfig.from_json_dict("otsu", data["otsu"]) == SELECTED_SEGMENTATION
+
+
+# ============================================================================
+# Dataset
+# ============================================================================
+def write_pair(folder: Path, name: str, image_shape=(10, 10), reference_value=MASK_ON, reference_shape=(10, 10)):
+    cv2.imwrite(str(folder / f"{name}.jpg"), np.zeros((*image_shape, 3), np.uint8))
+    cv2.imwrite(str(folder / f"{name}_segmentation.png"), np.full(reference_shape, reference_value, np.uint8))
+
+
+def test_load_and_validate_pairs():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        write_pair(folder, "ISIC_0000001")
+        write_pair(folder, "ISIC_0000002", reference_value=128)  # referência não binária
+        write_pair(folder, "ISIC_0000003", reference_shape=(5, 5))  # tamanhos diferentes
+        cv2.imwrite(str(folder / "ISIC_0000004.jpg"), np.zeros((10, 10, 3), np.uint8))  # sem referência
+        pairs = load_pairs(folder, folder)
+        assert list(pairs[Column.ID]) == ["ISIC_0000001", "ISIC_0000002", "ISIC_0000003"]
+        assert validate_pairs(pairs) == ["ISIC_0000002", "ISIC_0000003"]
+
+
+def populated_cache(folder: str, produced: list[str]):
+    """Cache temporário com uma imagem processada; `produced` registra quantas vezes `produce` foi chamada."""
+    pairs = pd.DataFrame([{Column.ID: "ISIC_0000001", Column.IMAGE: "", Column.MASK: ""}])
+    image, reference = synthetic_image(30, 8)
+
+    def produce(row):
+        produced.append(row[Column.ID])
+        return {Version.HAIRLESS: image, Version.REFERENCE: reference}
+
+    cache = PreprocessedCache(folder)
+    versions = [Version.HAIRLESS, Version.REFERENCE]
+    return cache, pairs, produce, versions, (image, reference)
+
+
+def test_cache_populates_only_what_is_missing():
+    produced = []
+    with tempfile.TemporaryDirectory() as folder:
+        cache, pairs, produce, versions, _ = populated_cache(folder, produced)
+        assert cache.populate("validacao", pairs, produce, versions) == 1
+        assert cache.populate("validacao", pairs, produce, versions) == 0
+    assert produced == ["ISIC_0000001"]
+
+
+def test_cache_reads_back_what_was_written():
+    with tempfile.TemporaryDirectory() as folder:
+        cache, pairs, produce, versions, (image, reference) = populated_cache(folder, [])
+        cache.populate("validacao", pairs, produce, versions)
+        assert np.array_equal(cache.read("validacao", "ISIC_0000001", Version.HAIRLESS), image)
+        assert np.array_equal(cache.read("validacao", "ISIC_0000001", Version.REFERENCE), reference)
+        assert cache.path("validacao", "ISIC_0000001", Version.HAIRLESS).name == "ISIC_0000001_sem_pelos.png"
+
+
+def test_version_knows_which_versions_are_color_images():
+    assert Version.HAIRLESS.is_color and Version.STANDARDIZED.is_color
+    assert not any(v.is_color for v in (Version.HAIR_MASK, Version.REFERENCE, Version.RAW_MASK))
+
+
+# ============================================================================
+# Pipeline completo
+# ============================================================================
+def test_full_workflow_goes_from_the_original_image_to_the_measures():
+    image, reference = synthetic_image()
+    workflow = full_workflow().validate()
+    steps = list(workflow.steps(Sample(image=image, reference=reference)))
+    assert [step.name for step in steps] == ["Pré-processamento", "Segmentação otsu (S)", "Pós-processamento"]
+    final = steps[-1].context
+    assert final.measures is not None and final.metrics().dice > 0.9
+    assert steps[1].context.measures is None and steps[1].context.threshold is not None
+
+
+if __name__ == "__main__":
+    tests = {name: function for name, function in sorted(globals().items()) if name.startswith("test_")}
+    for name, function in tests.items():
+        function()
+        print("ok ", name)
+    print(f"\n{len(tests)} testes passaram")
