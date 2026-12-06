@@ -11,13 +11,17 @@ Cada configuração (`SegmentationConfig`) monta uma máquina linear sobre a mes
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
+from itertools import product
+from pathlib import Path
 
 import cv2
 import numpy as np
 
-from preprocessing import MASK_ON, Sample
+from preprocessing import MASK_ON, SELECTED_PREPROCESSING, PreprocessingConfig, Sample
 from state_machine import State, StateMachine
 
 CONNECTIVITY = 8  # vizinhança do crescimento de regiões
@@ -287,5 +291,80 @@ class SegmentationConfig:
         return data
 
 
-# Configuração final da Parte 2 (configuracao_final.json): Otsu no canal S, gaussiano σ=8, sem a vinheta
+# Configurações finais da Parte 2 (configuracao_final.json)
 SELECTED_SEGMENTATION = SegmentationConfig.otsu(Channel.S, Smoothing(SmoothingKind.GAUSSIAN, 8), remove_vignette=True)
+SELECTED_REGION_GROWING = SegmentationConfig.region_growing(
+    Channel.B, 48, Smoothing(SmoothingKind.GAUSSIAN, 8), remove_vignette=False
+)
+
+CANDIDATE_CHANNELS = (Channel.B, Channel.G, Channel.S)  # canais escolhidos pelo estudo de histogramas
+
+
+def _configs_for(
+    smoothing: Smoothing | None, vignette: bool, tolerances: Sequence[int], channels: Sequence[Channel]
+) -> list[SegmentationConfig]:
+    otsu = [SegmentationConfig.otsu(channel, smoothing, vignette) for channel in channels]
+    growing = [
+        SegmentationConfig.region_growing(channel, tolerance, smoothing, vignette)
+        for tolerance in tolerances
+        for channel in channels
+    ]
+    return [*otsu, *growing]
+
+
+def config_grid(
+    smoothings: Sequence[Smoothing | None],
+    vignettes: Sequence[bool],
+    tolerances: Sequence[int],
+    channels: Sequence[Channel] = CANDIDATE_CHANNELS,
+) -> list[SegmentationConfig]:
+    """Todas as combinações, na ordem: suavização → vinheta → método (Otsu e, depois, cada tolerância) → canal."""
+    pairs = product(smoothings, vignettes)
+    return [
+        config for smoothing, vignette in pairs for config in _configs_for(smoothing, vignette, tolerances, channels)
+    ]
+
+
+@dataclass(frozen=True)
+class FinalConfiguration:
+    """O que a Parte 2 entrega: pré-processamento, método escolhido e a configuração de cada método."""
+
+    preprocessing: PreprocessingConfig
+    final_method: Method
+    otsu: SegmentationConfig
+    region_growing: SegmentationConfig
+
+    @property
+    def final(self) -> SegmentationConfig:
+        return self.otsu if self.final_method is Method.OTSU else self.region_growing
+
+    def to_json_dict(self) -> dict:
+        return {
+            "preprocessamento": self.preprocessing.to_json_dict(),
+            "metodo_final": self.final_method.value,
+            Method.OTSU.value: self.otsu.to_json_dict(),
+            Method.REGION_GROWING.value: self.region_growing.to_json_dict(),
+        }
+
+    @classmethod
+    def from_json_dict(cls, data: dict) -> FinalConfiguration:
+        return cls(
+            preprocessing=PreprocessingConfig.from_json_dict(data["preprocessamento"]),
+            final_method=Method(data["metodo_final"]),
+            otsu=SegmentationConfig.from_json_dict(Method.OTSU.value, data[Method.OTSU.value]),
+            region_growing=SegmentationConfig.from_json_dict(
+                Method.REGION_GROWING.value, data[Method.REGION_GROWING.value]
+            ),
+        )
+
+    def save(self, path: Path | str) -> None:
+        Path(path).write_text(json.dumps(self.to_json_dict(), indent=4, ensure_ascii=False), encoding="utf-8")
+
+    @classmethod
+    def load(cls, path: Path | str) -> FinalConfiguration:
+        return cls.from_json_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+FINAL_CONFIGURATION = FinalConfiguration(
+    SELECTED_PREPROCESSING, Method.OTSU, SELECTED_SEGMENTATION, SELECTED_REGION_GROWING
+)

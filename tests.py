@@ -6,15 +6,50 @@ Os testes da Parte 3 usam formas sintéticas; os da Parte 2 conferem a configura
 
 import json
 import tempfile
-from dataclasses import FrozenInstanceError, dataclass
+import zipfile
+from dataclasses import FrozenInstanceError, dataclass, replace
 from pathlib import Path
+from typing import ClassVar
 
 import cv2
-import numpy as np
-import pandas as pd
+import matplotlib
 
-from dataset import Column, PreprocessedCache, Version, load_pairs, validate_pairs
-from evaluation import BASIC_METRICS, JACCARD_THRESHOLD, Color, SegmentationMetrics, overlay_contours
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from dataset import (
+    Column,
+    DriveSource,
+    LocalSource,
+    PreprocessedCache,
+    Subset,
+    Version,
+    _list_drive_files,
+    isic_subsets,
+    load_pairs,
+    load_valid_pairs,
+    prepare_enabled,
+    validate_pairs,
+)
+from evaluation import (
+    BASIC_METRICS,
+    JACCARD_THRESHOLD,
+    METRIC_COLUMNS,
+    Color,
+    SegmentationMetrics,
+    overlay_contours,
+)
+from experiment import (
+    Candidate,
+    Experiment,
+    SampleSet,
+    can_replot,
+    evaluate_candidates,
+    run_experiment,
+    save_figure,
+)
 from postprocessing import (
     SELECTED_CONFIG,
     CentralCriterion,
@@ -37,6 +72,7 @@ from preprocessing import (
     SELECTED_PREPROCESSING,
     ElementShape,
     InpaintMethod,
+    PreprocessingConfig,
     RemoveHair,
     Sample,
     Standardize,
@@ -44,18 +80,24 @@ from preprocessing import (
     preprocess,
 )
 from segmentation import (
+    CANDIDATE_CHANNELS,
     CHANNEL_POLARITY,
+    FINAL_CONFIGURATION,
+    SELECTED_REGION_GROWING,
     SELECTED_SEGMENTATION,
     Channel,
     ExcludeVignette,
     ExtractChannel,
+    FinalConfiguration,
     GrowRegion,
+    Method,
     OtsuThreshold,
     Polarity,
     SegmentationConfig,
+    SmoothChannel,
     Smoothing,
     SmoothingKind,
-    SmoothChannel,
+    config_grid,
     extract_channel,
     extract_channels,
     vignette_mask,
@@ -63,6 +105,7 @@ from segmentation import (
 from state_machine import InvalidMachine, NoTransition, State, StateMachine, StepLimitExceeded, UnknownState
 
 SKIN_BGR, LESION_BGR = (150, 170, 220), (40, 60, 110)
+DESCRIBE_COLUMNS = ("metodo", "filtro", "param", "vinheta", "tolerancia")
 
 
 # ============================================================================
@@ -683,6 +726,287 @@ def test_full_workflow_goes_from_the_original_image_to_the_measures():
     final = steps[-1].context
     assert final.measures is not None and final.metrics().dice > 0.9
     assert steps[1].context.measures is None and steps[1].context.threshold is not None
+
+
+# ============================================================================
+# Fontes de dados e pares
+# ============================================================================
+def make_zip(folder: Path, name: str, member: str = "ISIC_0000001.jpg") -> Path:
+    """ZIP com uma pasta `<name>/` contendo uma imagem pequena."""
+    archive = folder / f"{name}.zip"
+    image = folder / "tmp.jpg"
+    cv2.imwrite(str(image), np.zeros((4, 4, 3), np.uint8))
+    with zipfile.ZipFile(archive, "w") as zipped:
+        zipped.write(image, f"{name}/{member}")
+    image.unlink()
+    return archive
+
+
+def test_local_source_extracts_the_zip_and_keeps_it():
+    with tempfile.TemporaryDirectory() as folder:
+        archive = make_zip(Path(folder), "ISIC_x")
+        extracted = LocalSource(folder, log=lambda message: None).prepare("ISIC_x.zip")
+        assert (extracted / "ISIC_0000001.jpg").exists() and archive.exists()
+
+
+def test_local_source_reports_a_missing_zip():
+    with tempfile.TemporaryDirectory() as folder:
+        assert raises(FileNotFoundError, lambda: LocalSource(folder, log=lambda message: None).prepare("nada.zip"))
+
+
+def test_drive_source_downloads_once_extracts_and_removes_the_zip():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        source_zip = make_zip(folder, "ISIC_x")
+        downloaded = []
+
+        def download(file_id, destination):
+            downloaded.append(file_id)
+            destination.write_bytes(source_zip.read_bytes())
+
+        drive = DriveSource(folder / "drive", lambda: [{"id": "abc", "name": "ISIC_x.zip"}], download, lambda m: None)
+        first, second = drive.prepare("ISIC_x.zip"), drive.prepare("ISIC_x.zip")
+        assert downloaded == ["abc"] and first == second and (first / "ISIC_0000001.jpg").exists()
+        assert not (folder / "drive" / "ISIC_x.zip").exists()
+        assert raises(FileNotFoundError, lambda: drive.prepare("nao_existe.zip"))
+
+
+class FakeDriveService:
+    """Imita a cadeia `service.files().list(...).execute()` da API do Drive."""
+
+    def __init__(self, files):
+        self.files_listed, self.queries = files, []
+
+    def files(self):
+        return self
+
+    def list(self, **kwargs):
+        self.queries.append(kwargs)
+        return self
+
+    def execute(self):
+        return {"files": self.files_listed}
+
+
+def test_drive_listing_queries_the_folder_and_reports_sizes():
+    service = FakeDriveService([{"id": "1", "name": "a.zip", "size": str(3 * 1024**2)}])
+    messages = []
+    files = _list_drive_files(service, "PASTA", messages.append)
+    assert files == service.files_listed and "'PASTA' in parents" in service.queries[0]["q"]
+    assert messages == ["      3.00 MB | a.zip", "\nTotal de arquivos: 1"]
+
+
+def test_prepare_enabled_only_touches_the_enabled_subsets():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        make_zip(folder, "imgs"), make_zip(folder, "refs")
+        subsets = [Subset("validacao", "imgs", "refs"), Subset("teste", "ausente_a", "ausente_b", enabled=False)]
+        prepared = prepare_enabled(LocalSource(folder, log=lambda message: None), subsets)
+        assert list(prepared) == ["validacao"] and all(path.exists() for path in prepared["validacao"])
+
+
+def test_isic_subsets_default_to_validation_only():
+    enabled = {subset.name: subset.enabled for subset in isic_subsets()}
+    assert enabled == {"validacao": True, "treinamento": False, "teste": False}
+    assert isic_subsets(training=True)[1].enabled
+
+
+def test_load_valid_pairs_joins_enabled_subsets_and_drops_invalid_pairs():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        images, references = folder / "imgs", folder / "refs"
+        images.mkdir(), references.mkdir()
+        write_pair(images, "ISIC_0000001")
+        write_pair(images, "ISIC_0000002", reference_value=128)  # referência não binária
+        for reference in images.glob("*_segmentation.png"):
+            reference.rename(references / reference.name)
+        subsets = [Subset("validacao", "imgs", "refs"), Subset("teste", "nao_usado", "nao_usado", enabled=False)]
+        messages = []
+        pairs = load_valid_pairs(LocalSource(folder, log=lambda m: None), subsets, log=messages.append)
+        assert list(pairs[Column.ID]) == ["ISIC_0000001"] and set(pairs[Column.SUBSET]) == {"validacao"}
+        assert messages == ["validacao   : 1 pares válidos | 1 descartados"]
+
+
+# ============================================================================
+# Configurações de segmentação e arquivo final
+# ============================================================================
+def test_config_grid_size():
+    grid = config_grid([None, Smoothing(SmoothingKind.GAUSSIAN, 1)], [False, True], [12, 20])
+    assert len(grid) == 2 * 2 * (1 + 2) * len(CANDIDATE_CHANNELS)
+    assert len(set(grid)) == len(grid)  # configurações são imutáveis e comparáveis
+
+
+def test_config_grid_order_is_smoothing_then_vignette_then_method_then_channel():
+    grid = config_grid([None, Smoothing(SmoothingKind.GAUSSIAN, 1)], [False, True], [12, 20])
+    first = [(c.method, c.channel, c.tolerance) for c in grid[:6]]
+    assert first == [(Method.OTSU, ch, None) for ch in CANDIDATE_CHANNELS] + [
+        (Method.REGION_GROWING, ch, 12) for ch in CANDIDATE_CHANNELS
+    ]
+    assert not grid[0].remove_vignette and grid[12].remove_vignette and grid[0].smoothing is None
+
+
+def committed_grid_smoothings() -> list[Smoothing | None]:
+    """Suavizações da primeira rodada de experimentos da Parte 2."""
+    gaussian = [Smoothing(SmoothingKind.GAUSSIAN, p) for p in (1, 2, 4)]
+    median = [Smoothing(SmoothingKind.MEDIAN, p) for p in (5, 7, 9)]
+    return [None, *gaussian, *median]
+
+
+def test_config_grid_matches_the_committed_experiments():
+    path = Path("resultados_segmentacao/experimentos.csv")
+    if not path.exists():
+        return
+    table = pd.read_csv(path)
+    first = table[table["id"] == table["id"].iloc[0]]
+    expected = [({k: row[k] for k in DESCRIBE_COLUMNS}, row["canal"]) for _, row in first.iterrows()]
+    grid = config_grid(committed_grid_smoothings(), [False, True], [12, 20, 36])
+    assert [(c.describe(), c.channel.label) for c in grid] == expected
+
+
+def test_preprocessing_config_json_round_trip():
+    data = SELECTED_PREPROCESSING.to_json_dict()
+    assert data == {
+        "tamanho": 1024, "kernel_size": 9, "threshold": 40, "radius": 1, "formato": "rect", "metodo": "navier_stokes"
+    }  # fmt: skip
+    assert PreprocessingConfig.from_json_dict(data) == SELECTED_PREPROCESSING
+
+
+def test_final_configuration_matches_the_committed_file_byte_for_byte():
+    path = Path("resultados_segmentacao/configuracao_final.json")
+    if not path.exists():
+        return
+    assert FinalConfiguration.load(path) == FINAL_CONFIGURATION
+    with tempfile.TemporaryDirectory() as folder:
+        FINAL_CONFIGURATION.save(Path(folder) / "saida.json")
+        assert (Path(folder) / "saida.json").read_bytes() == path.read_bytes()
+
+
+def test_final_configuration_picks_the_chosen_method():
+    assert FINAL_CONFIGURATION.final == SELECTED_SEGMENTATION
+    growing = replace(FINAL_CONFIGURATION, final_method=Method.REGION_GROWING)
+    assert growing.final == SELECTED_REGION_GROWING and growing.final.tolerance == 48
+
+
+# ============================================================================
+# Experimentos: amostras, avaliação e ciclo de vida
+# ============================================================================
+def sample_set_in(folder: str, ids=("ISIC_0000001", "ISIC_0000002")) -> SampleSet:
+    """Cache temporário com imagens sintéticas em todas as versões usadas pelos experimentos."""
+    cache = PreprocessedCache(folder)
+    image, reference = synthetic_image(60, 15)
+    for image_id in ids:
+        cache.write("validacao", image_id, Version.HAIRLESS, image)
+        cache.write("validacao", image_id, Version.STANDARDIZED, image // 2)
+        cache.write("validacao", image_id, Version.REFERENCE, reference)
+        cache.write("validacao", image_id, Version.RAW_MASK, reference)
+    return SampleSet(cache, "validacao", ids, mask_version=Version.RAW_MASK)
+
+
+def test_sample_set_builds_samples_from_the_cache_and_reads_each_version_once():
+    with tempfile.TemporaryDirectory() as folder:
+        data = sample_set_in(folder)
+        assert list(data.samples) == data.ids and data.samples["ISIC_0000001"].mask is not None
+        assert data.read(Version.HAIRLESS) is data.read(Version.HAIRLESS)  # lida do disco uma só vez
+        with_hair = data.build(Version.STANDARDIZED)  # sem máscara de partida
+        assert with_hair["ISIC_0000001"].mask is None
+        assert (with_hair["ISIC_0000001"].image == data.images["ISIC_0000001"] // 2).all()
+
+
+def two_candidates() -> list[Candidate]:
+    return [
+        Candidate(refinement([]), {"canal": "X", "versao": "sem_pelos"}),
+        Candidate(refinement([FillHoles()]), {"canal": "Y", "versao": "sem_pelos"}),
+    ]
+
+
+def test_evaluate_candidates_columns_and_row_order():
+    with tempfile.TemporaryDirectory() as folder:
+        data = sample_set_in(folder)
+        table = evaluate_candidates(data.samples, two_candidates(), BASIC_METRICS, time_column="tempo_s")
+        assert list(table.columns) == [
+            "id", "canal", "versao", "tempo_s", "dice", "jaccard", "sensibilidade", "especificidade"
+        ]  # fmt: skip
+        assert list(table["id"]) == ["ISIC_0000001"] * 2 + ["ISIC_0000002"] * 2  # amostra a amostra
+        assert list(table["canal"]) == ["X", "Y", "X", "Y"]
+
+
+def test_evaluate_candidates_times_only_when_asked_and_defaults_to_all_metrics():
+    with tempfile.TemporaryDirectory() as folder:
+        data = sample_set_in(folder)
+        timed = evaluate_candidates(data.samples, two_candidates(), time_column="tempo_s")
+        plain = evaluate_candidates(data.samples, two_candidates())
+        assert (timed["tempo_s"] > 0).all() and "tempo_s" not in plain.columns
+        assert list(plain.columns[-6:]) == list(METRIC_COLUMNS.values())
+
+
+def test_sample_set_evaluate_uses_the_basic_metrics():
+    with tempfile.TemporaryDirectory() as folder:
+        data = sample_set_in(folder)
+        table = data.evaluate(refinement([]))
+        assert list(table.columns) == ["id", "dice", "jaccard", "sensibilidade", "especificidade"]
+        assert np.allclose(data.dice_per_image(refinement([])), 1)
+
+
+class RecordingExperiment(Experiment):
+    name, title = "gravador", "Experimento de teste"
+    plot_files = ("gravador.csv",)
+    phases: ClassVar[list[str]] = []
+
+    def prepare(self, context):
+        super().prepare(context)
+        self.phases.append("prepare")
+
+    def load(self, context):
+        self.phases.append("load")
+        return super().load(context)
+
+    def execute(self, context):
+        self.phases.append("execute")
+        return context.with_tables({"gravador.csv": pd.DataFrame({"x": [1, 2, 3]})})
+
+    def plot(self, context):
+        self.phases.append(f"plot({len(context.tables['gravador.csv'])})")
+
+
+def test_experiment_machine_is_valid_and_has_the_documented_phases():
+    machine = RecordingExperiment(None, Path(".")).machine().validate()
+    assert list(machine.states) == ["PREPARAR", "CARREGAR", "EXECUTAR", "AGREGAR", "SALVAR", "PLOTAR"]
+
+
+def test_experiment_runs_all_phases_then_replots_from_the_saved_csv():
+    with tempfile.TemporaryDirectory() as folder:
+        RecordingExperiment.phases.clear()
+        RecordingExperiment(None, Path(folder)).run()
+        assert RecordingExperiment.phases == ["prepare", "execute", "plot(3)"]
+        assert (Path(folder) / "gravador.csv").exists()
+        RecordingExperiment.phases.clear()
+        RecordingExperiment(None, Path(folder)).run(replot=True)
+        assert RecordingExperiment.phases == ["prepare", "load", "plot(3)"]
+
+
+def test_run_experiment_only_replots_when_the_csvs_exist_and_rerun_is_off():
+    with tempfile.TemporaryDirectory() as folder:
+        steps = []
+        for rerun in (False, False, True):
+            RecordingExperiment.phases.clear()
+            run_experiment(RecordingExperiment, None, folder, rerun)
+            steps.append(RecordingExperiment.phases[1])
+        assert steps == ["execute", "load", "execute"]
+        assert not can_replot(RecordingExperiment, Path(folder) / "outra") and can_replot(
+            RecordingExperiment, Path(folder)
+        )
+
+
+def test_save_figure_does_not_depend_on_the_screen_dpi():
+    saved = []
+    with tempfile.TemporaryDirectory() as folder:
+        for screen_dpi in (100, 110):
+            figure, ax = plt.subplots(figsize=(4, 3), dpi=screen_dpi)
+            ax.plot([0, 1, 2], [1, 0, 2])
+            ax.set_title("título")
+            save_figure(figure, Path(folder) / f"{screen_dpi}.png", dpi=80)
+            saved.append(cv2.imread(str(Path(folder) / f"{screen_dpi}.png")))
+    assert saved[0].shape == saved[1].shape and np.array_equal(saved[0], saved[1])
 
 
 if __name__ == "__main__":

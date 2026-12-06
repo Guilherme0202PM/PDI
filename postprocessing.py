@@ -30,7 +30,6 @@ from preprocessing import (
     PREPROCESSING,
     ElementShape,
     Sample,
-    extract_contour,
 )
 from segmentation import SELECTED_SEGMENTATION, SegmentationConfig
 from state_machine import State, StateMachine

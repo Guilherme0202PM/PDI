@@ -16,7 +16,7 @@ O pós-processamento morfológico das máscaras não faz parte desta etapa.
 
 | Conjunto | Imagens | Uso nesta etapa |
 | --- | ---: | --- |
-| Validação | 100 | Escolha dos canais, bateria de testes e escolha das configurações |
+| Validação | 100 | Escolha dos canais, experimentos com combinações de parâmetros e escolha das configurações |
 | Teste | 1.000 | Avaliação final, executada uma única vez com a configuração congelada |
 
 O notebook utiliza a mesma pasta compartilhada do Google Drive da Parte 1 e aplica somente o pipeline final de pré-processamento, com a configuração selecionada pela Parte 1:
@@ -76,9 +76,9 @@ até que nenhum vizinho novo seja incluído.
 - **Semente:** pixel central da imagem.
 - **Implementação:** `cv2.floodFill` com `FLOODFILL_FIXED_RANGE`, para que cada pixel seja comparado com o valor da semente e não com o vizinho já anexado, o que evita que a região "escorra" por degradês suaves. Com `FLOODFILL_MASK_ONLY`, o resultado é escrito apenas na máscara.
 
-## 7. Bateria de testes e sensibilidade
+## 7. Experimentos e sensibilidade
 
-Fatorial completo nas 100 imagens de validação:
+Todas as combinações dos fatores abaixo, nas 100 imagens de validação:
 
 | Fator | Níveis |
 | --- | --- |
@@ -106,6 +106,20 @@ Fatorial completo nas 100 imagens de validação:
 ## Análise de falhas
 
 ![Piores casos — Otsu](resultados_segmentacao/piores_otsu.png)
+
+## Organização do código
+
+O código reaproveitável está em módulos na raiz do repositório, e o notebook `02_segmentacao.ipynb` mantém só o que é exclusivo desta etapa (estudo dos canais, experimentos e análise dos resultados):
+
+| Módulo | O que tem |
+| --- | --- |
+| `preprocessing.py` | pré-processamento da Parte 1 e o contexto `Sample` do pipeline |
+| `segmentation.py` | canais, suavização, vinheta, Otsu, crescimento de regiões, `SegmentationConfig` e `FinalConfiguration` |
+| `evaluation.py` | métricas (Dice, Jaccard, Jaccard com limiar...) e sobreposição de contornos |
+| `dataset.py` | acesso aos ZIPs (Drive ou pasta local), pares imagem/referência e cache |
+| `experiment.py` | ciclo de vida dos experimentos (máquina de estados) e avaliação em lote |
+
+Cada experimento do notebook é uma classe (`ChannelHistogramStudy`, `QuickComparison`, `ConfigurationExperiments`, `FinalComparison`, `HairRemovalEffect`, `WorstCases`). Com `RERUN_EXPERIMENTS = False` ele reaproveita os CSVs de `resultados_segmentacao/` e só refaz as figuras; com `True` recalcula tudo. Os arquivos de resultado dos experimentos são `experimentos.csv`, `experimentos_extra.csv` e `experimentos_ranking.csv`, além de `otsu_por_imagem.csv`, `crescimento_por_imagem.csv`, `otsu_vs_crescimento.csv`, `efeito_remocao_pelos.csv`, `histogramas_canais.csv` e `configuracao_final.json`. Mais detalhes sobre o padrão de código em `readme_parte3.md`.
 
 ## Referências
 

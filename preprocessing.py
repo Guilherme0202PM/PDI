@@ -50,6 +50,11 @@ class InpaintMethod(Enum):
     NAVIER_STOKES = cv2.INPAINT_NS
 
 
+# Nomes usados no `configuracao_final.json` (formato definido pela Parte 1)
+SHAPE_JSON_KEYS = {ElementShape.RECTANGLE: "rect", ElementShape.ELLIPSE: "ellipse", ElementShape.CROSS: "cross"}
+METHOD_JSON_KEYS = {InpaintMethod.TELEA: "telea", InpaintMethod.NAVIER_STOKES: "navier_stokes"}
+
+
 @dataclass(frozen=True)
 class PreprocessingConfig:
     size: int  # maior lado da imagem padronizada (px)
@@ -58,6 +63,29 @@ class PreprocessingConfig:
     radius: int  # raio do inpainting
     element_shape: ElementShape
     method: InpaintMethod
+
+    def to_json_dict(self) -> dict:
+        return {
+            "tamanho": self.size,
+            "kernel_size": self.kernel_size,
+            "threshold": self.threshold,
+            "radius": self.radius,
+            "formato": SHAPE_JSON_KEYS[self.element_shape],
+            "metodo": METHOD_JSON_KEYS[self.method],
+        }
+
+    @classmethod
+    def from_json_dict(cls, data: dict) -> PreprocessingConfig:
+        shapes = {name: shape for shape, name in SHAPE_JSON_KEYS.items()}
+        methods = {name: method for method, name in METHOD_JSON_KEYS.items()}
+        return cls(
+            size=data["tamanho"],
+            kernel_size=data["kernel_size"],
+            threshold=data["threshold"],
+            radius=data["radius"],
+            element_shape=shapes[data["formato"]],
+            method=methods[data["metodo"]],
+        )
 
 
 # Configuração selecionada pela Parte 1 (configuracao_candidata.json)
