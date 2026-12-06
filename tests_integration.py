@@ -33,7 +33,7 @@ from evaluation import (  # noqa: E402
     image_diagonal,
     jaccard_index,
 )
-from failure_analysis import AREA_RATIO_COLUMN, Failure, categorize, classify  # noqa: E402
+from failure_analysis import AREA_RATIO_COLUMN, Failure, best_by_condition, categorize, classify  # noqa: E402
 from pipeline import (  # noqa: E402
     FINAL_PIPELINE,
     PipelineConfig,
@@ -280,7 +280,13 @@ def test_run_pipeline_segments_a_synthetic_lesion_at_both_resolutions():
         cv2.imwrite(str(Path(folder) / "ISIC_1.jpg"), image)
         cv2.imwrite(str(Path(folder) / "ISIC_1_segmentation.png"), reference)
         pairs = pd.DataFrame(
-            [{Column.ID: "ISIC_1", Column.IMAGE: f"{folder}/ISIC_1.jpg", Column.MASK: f"{folder}/ISIC_1_segmentation.png"}]
+            [
+                {
+                    Column.ID: "ISIC_1",
+                    Column.IMAGE: f"{folder}/ISIC_1.jpg",
+                    Column.MASK: f"{folder}/ISIC_1_segmentation.png",
+                }
+            ]
         )
         original = run_pipeline(pairs, masks_dir=Path(folder) / "masks")
         standardized = run_pipeline(pairs, resolution=Resolution.STANDARDIZED)
@@ -324,6 +330,25 @@ def test_consolidate_reads_the_three_committed_result_folders():
     table = consolidate(Path(__file__).parent)
     assert set(table["parte"]) == {"1", "2", "3"}
     assert table["selecionado"].any() and table["media"].notna().all()
+
+
+def test_best_by_condition_picks_the_top_image_of_each_condition_without_repeats():
+    rng = np.random.default_rng(3)
+    table = pd.DataFrame(
+        {
+            Column.ID: [f"img{i}" for i in range(40)],
+            "dice": rng.random(40),
+            "fracao_lesao": rng.random(40),
+            "fracao_pelos": rng.random(40),
+            "contraste_lab": rng.random(40) * 100,
+            "toca_borda": rng.random(40) > 0.5,
+            "fracao_vinheta": rng.random(40) * 0.4,
+        }
+    )
+    best = best_by_condition(table)
+    assert best[Column.ID].is_unique and len(best) == 6
+    small = table[table["fracao_lesao"] <= table["fracao_lesao"].quantile(0.25)]
+    assert best.iloc[0][Column.ID] == small.loc[small["dice"].idxmax(), Column.ID]
 
 
 if __name__ == "__main__":

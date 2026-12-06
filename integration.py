@@ -39,7 +39,7 @@ from failure_analysis import (
     feature_correlations,
     worst_cases,
 )
-from pipeline import FINAL_PIPELINE, Resolution, load_subset, read_pair, restore_resolution, run_pipeline, segment
+from pipeline import FINAL_PIPELINE, Resolution, load_subset, overlay_cases, run_pipeline
 from plots import (
     plot_boxplot,
     plot_categories,
@@ -322,14 +322,10 @@ class FailureExperiment(Experiment):
         save_figure(figure, context.output / "worst_cases.png")
 
     def gallery(self, worst: pd.DataFrame) -> list[tuple[str, object, object, object]]:
-        pairs = self.data.final.set_index(PairColumn.ID)
-        cases = []
-        for _, row in worst.iterrows():
-            image, reference = read_pair({PairColumn.ID: row[PairColumn.ID], **pairs.loc[row[PairColumn.ID]].to_dict()})
-            predicted = restore_resolution(segment(image, reference).mask, image.shape)
-            title = f"{row[PairColumn.ID]}\nDice {row['dice']:.3f} | {row[CATEGORY_COLUMN]}"
-            cases.append((title, image, predicted, reference))
-        return cases
+        titles = [
+            f"{row[PairColumn.ID]}\nDice {row['dice']:.3f} | {row[CATEGORY_COLUMN]}" for _, row in worst.iterrows()
+        ]
+        return overlay_cases(self.data.final, worst[PairColumn.ID].tolist(), titles)
 
 
 class SensitivityExperiment(Experiment):

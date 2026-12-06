@@ -203,3 +203,22 @@ def main(argv: Sequence[str] | None = None) -> pd.DataFrame:
 
 if __name__ == "__main__":
     main()
+
+
+def pair_row(pairs: pd.DataFrame, image_id: str) -> dict:
+    return pairs.set_index(PairColumn.ID).loc[image_id].to_dict() | {PairColumn.ID: image_id}
+
+
+def trace_image(pairs: pd.DataFrame, image_id: str, config: PipelineConfig = FINAL_PIPELINE) -> list[TraceFrame]:
+    return trace_pipeline(*read_pair(pair_row(pairs, image_id)), config)
+
+
+def overlay_cases(
+    pairs: pd.DataFrame, image_ids: Sequence[str], titles: Sequence[str], config: PipelineConfig = FINAL_PIPELINE
+) -> list[tuple[str, np.ndarray, np.ndarray, np.ndarray]]:
+    cases = []
+    for image_id, title in zip(image_ids, titles):
+        image, reference = read_pair(pair_row(pairs, image_id))
+        predicted = restore_resolution(segment(image, reference, config).mask, image.shape)
+        cases.append((title, image, predicted, reference))
+    return cases

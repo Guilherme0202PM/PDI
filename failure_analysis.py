@@ -142,3 +142,40 @@ def failure_table(metrics: pd.DataFrame, features: pd.DataFrame) -> pd.DataFrame
 def category_by_feature(table: pd.DataFrame, features: Sequence[str] = tuple(FEATURE_COLUMNS.values())) -> pd.DataFrame:
     present = [feature for feature in features if feature in table]
     return table.groupby(CATEGORY_COLUMN)[present].mean().reset_index()
+
+
+PROFILE_QUANTILE = 0.25
+ARTIFACT_QUANTILE = 0.1
+VISIBLE_VIGNETTE_FRACTION = 0.2
+
+
+def condition_masks(table: pd.DataFrame, quantile: float = PROFILE_QUANTILE) -> dict[str, pd.Series]:
+    lesion, hair = table[FEATURE_COLUMNS["lesion_fraction"]], table[FEATURE_COLUMNS["hair_fraction"]]
+    contrast, vignette = table[FEATURE_COLUMNS["contrast"]], table[FEATURE_COLUMNS["vignette_fraction"]]
+    return {
+        "lesao pequena": lesion <= lesion.quantile(quantile),
+        "lesao grande": lesion >= lesion.quantile(1 - quantile),
+        "muitos pelos": hair >= hair.quantile(1 - ARTIFACT_QUANTILE),
+        "baixo contraste": contrast <= contrast.quantile(quantile),
+        "toca a borda": table[FEATURE_COLUMNS["touches_border"]].astype(bool),
+        "vinheta escura": vignette >= VISIBLE_VIGNETTE_FRACTION,
+    }
+
+
+def best_by_condition(table: pd.DataFrame, metric: str = "dice") -> pd.DataFrame:
+    rows, used = [], set()
+    for condition, mask in condition_masks(table).items():
+        candidates = table[mask & ~table[PairColumn.ID].isin(used)]
+        if candidates.empty:
+            continue
+        best = candidates.loc[candidates[metric].idxmax()]
+        used.add(best[PairColumn.ID])
+        rows.append(
+            {
+                "condicao": condition,
+                "n_condicao": int(mask.sum()),
+                "dice_medio_condicao": table.loc[mask, metric].mean(),
+                **best.to_dict(),
+            }
+        )
+    return pd.DataFrame(rows)

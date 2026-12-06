@@ -258,3 +258,36 @@ def comparison_set(table: pd.DataFrame, method: str, factors: Sequence[Factor]) 
     rename = {configuration_label({**full, f.column: False}, factors): f"sem {f.label.lower()}" for f in factors}
     subset[CONFIG_COLUMN] = subset[CONFIG_COLUMN].replace(rename)
     return subset
+
+
+def cumulative_per_image(table: pd.DataFrame, factors: Sequence[Factor], metric: str = "dice") -> pd.DataFrame:
+    return pd.DataFrame({label: per_image(table, levels, metric) for label, levels in cumulative_levels(factors)})
+
+
+def showcase_images(
+    table: pd.DataFrame,
+    factors: Sequence[Factor],
+    metric: str = "dice",
+    min_final: float = 0.85,
+    min_step_gain: float = 0.01,
+    count: int = 3,
+) -> pd.DataFrame:
+    path = cumulative_per_image(table, factors, metric)
+    gains = path.diff(axis=1).iloc[:, 1:]
+    summary = pd.DataFrame(
+        {
+            "inicio": path.iloc[:, 0],
+            "final": path.iloc[:, -1],
+            "etapas_que_ajudam": (gains > min_step_gain).sum(axis=1),
+            "maior_ganho": gains.idxmax(axis=1),
+        }
+    )
+    summary["ganho"] = summary["final"] - summary["inicio"]
+    eligible = summary[summary["final"] >= min_final]
+    ranked = eligible.sort_values(["etapas_que_ajudam", "ganho"], ascending=False)
+    return ranked.head(count).rename_axis(PairColumn.ID).reset_index()
+
+
+def typical_image(table: pd.DataFrame, factors: Sequence[Factor], metric: str = "dice") -> str:
+    final = per_image(table, all_levels(factors, True), metric)
+    return str((final - final.median()).abs().idxmin())

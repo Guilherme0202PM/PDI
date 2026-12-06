@@ -136,6 +136,19 @@ Cada diferença tem IC 95% bootstrap, teste de Wilcoxon pareado, correlação bi
 - **Macro x micro (teste):** Dice 0,818 (macro), 0,745 (micro) e 0,780 (micro com peso 1). A sensibilidade micro cai para 0,649: as imagens e lesões grandes são as mais subsegmentadas.
 - Nenhuma máscara vazia em 1.000 imagens; 0,16 s por imagem.
 
+### 5.1 Boas detecções nas condições difíceis
+
+`best_by_condition` escolhe a melhor imagem do teste em cada condição difícil, para mostrar que os acertos não se limitam às imagens fáceis (`integration_results/examples/good_detections.png`):
+
+| Condição | Imagens | Dice médio da condição | Melhor imagem | Dice |
+| --- | ---: | ---: | --- | ---: |
+| Lesão pequena (quartil de menor área) | 250 | 0,82 | ISIC_0019228 | 0,987 |
+| Lesão grande (quartil de maior área) | 250 | 0,72 | ISIC_0019313 | 0,984 |
+| Muitos pelos (10% com mais pelos) | 100 | 0,80 | ISIC_0019170 | 0,987 |
+| Baixo contraste (quartil de menor ΔE) | 250 | 0,65 | ISIC_0019529 | 0,981 |
+| Lesão tocando a borda | 151 | 0,68 | ISIC_0019320 | 0,984 |
+| Vinheta visível (>= 20% da imagem) | 11 | 0,76 | ISIC_0021910 | 0,967 |
+
 ## 6. Contribuição de cada etapa
 
 Otsu, validação, "remover do completo" (quanto o pipeline perde sem a etapa):
@@ -189,7 +202,7 @@ Conjunto de teste, categorias pelo erro dominante (sucesso = Jaccard >= 0,65):
 
 Correlação de Spearman com o Dice (todas com p de Holm < 0,001): contraste ΔE em CIELAB entre a lesão e a pele ao redor ρ = 0,51; fração da imagem ocupada pela lesão ρ = -0,25; lesão tocando a borda ρ = -0,22; fração de vinheta ρ = 0,15; fração de pelos ρ = 0,13. O Dice médio cai de 0,89 (quartil de maior contraste) para 0,65 (menor contraste), e de 0,84 para 0,68 quando a lesão toca a borda.
 
-Os 8 piores casos são todos "região errada" com o mesmo mecanismo: a pele avermelhada é mais saturada que a lesão azulada ou escura, e o Otsu no canal S, com a polaridade fixa (lesão = lado claro), segmenta a pele (`integration_results/failures/worst_cases.png`).
+Os 8 piores casos são todos "região errada" com o mesmo mecanismo: a pele é mais saturada que a lesão (lesões quase pretas ou azuladas têm saturação baixa), e o Otsu no canal S, com a polaridade fixa (lesão = lado claro), segmenta a pele (`integration_results/failures/worst_cases.png`). Quando a lesão está no canto, a seleção da região central ainda escolhe uma mancha de pele, e a exclusão da vinheta corta a parte escura da lesão encostada na borda (`integration_results/examples/steps_ISIC_0023283.png`).
 
 ## 9. Limitações e próximos passos
 
@@ -206,5 +219,6 @@ Os 8 piores casos são todos "região errada" com o mesmo mecanismo: a pele aver
 | `integration_results/ablation/` | `ablation.csv` (100 imagens x 512 configurações), `contributions.csv`, `cumulative_path.csv`, `friedman*.csv`, `method_comparison.csv`, `configuration_ranking.csv`, cascatas, contribuições, curvas pareadas e diagramas de diferença crítica |
 | `integration_results/failures/` | `failures.csv` (métricas + características + categoria por imagem), `categories.csv`, `correlations.csv`, `feature_bins.csv`, `category_features.csv` e a galeria dos piores casos |
 | `integration_results/sensitivity/` | `sensitivity.csv`, `sensitivity_ranges.csv` e o painel de sensibilidade |
-| `integration_results/animations/` | `pipeline_steps.mp4` e `contributions_otsu.mp4` |
+| `integration_results/examples/` | `good_detections.png` (melhor imagem por condição difícil) e as trilhas etapa a etapa dos exemplos escolhidos pelos dados e da pior imagem do teste |
+| `integration_results/animations/` | `pipeline_steps` (melhor exemplo da validação), `pipeline_steps_hair` (imagem típica, com pelos), `pipeline_steps_low_contrast` (teste, baixo contraste) e `contributions_otsu`, cada um em MP4 e em GIF leve (`video_to_gif`) |
 | `integration_results/environment.json` | ambiente e argumentos da última execução |

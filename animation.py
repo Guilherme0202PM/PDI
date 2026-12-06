@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import av
 import cv2
 import numpy as np
 import pandas as pd
@@ -30,6 +31,7 @@ from manim import (
     always_redraw,
     tempconfig,
 )
+from PIL import Image
 
 from evaluation import ErrorLabel
 from pipeline import TraceFrame
@@ -261,3 +263,29 @@ def render_contribution_animation(
 ) -> Path:
     scene = type("Contributions", (ContributionScene,), {"path": path, "method": method})
     return render(scene, output_dir, name or f"contributions_{method}", file_format, quality)
+
+
+GIF_WIDTH, GIF_FPS, GIF_COLORS = 480, 8, 128
+
+
+def video_to_gif(
+    video: Path | str, destination: Path | str | None = None, width: int = GIF_WIDTH, fps: int = GIF_FPS
+) -> Path:
+    video = Path(video)
+    destination = Path(destination) if destination else video.with_suffix(".gif")
+    with av.open(str(video)) as container:
+        stream = container.streams.video[0]
+        step = max(1, round(float(stream.average_rate) / fps))
+        frames = [frame.to_image() for index, frame in enumerate(container.decode(stream)) if index % step == 0]
+    height = round(frames[0].height * width / frames[0].width)
+    palette_source = (
+        frames[len(frames) // 2].resize((width, height), Image.LANCZOS).quantize(GIF_COLORS, dither=Image.Dither.NONE)
+    )
+    images = [
+        frame.resize((width, height), Image.LANCZOS).quantize(palette=palette_source, dither=Image.Dither.NONE)
+        for frame in frames
+    ]
+    images[0].save(
+        destination, save_all=True, append_images=images[1:], duration=round(1000 / fps), loop=0, optimize=True
+    )
+    return destination
