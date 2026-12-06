@@ -1,0 +1,26 @@
+parte,etapa,parametro,metrica,minimo,maximo,amplitude
+1,remocao de pelos,threshold,Dice_pelos,0.137553,0.634039,0.496486
+2,segmentacao (crescimento),tolerancia,dice,0.451137,0.722376,0.271239
+1,remocao de pelos,kernel_size,Dice_pelos,0.197176,0.435035,0.237858
+1,remocao de pelos,threshold,SSIM,0.796172,0.966953,0.170781
+2,segmentacao (otsu),canal,dice,0.629462,0.793646,0.164185
+1,remocao de pelos,formato,Dice_pelos,0.245757,0.346004,0.100247
+1,remocao de pelos,kernel_size,SSIM,0.829967,0.922421,0.0924537
+3,suavizacao do contorno,gaussiano,dice,0.755878,0.824503,0.068625
+2,segmentacao (crescimento),canal,dice,0.657091,0.722714,0.0656235
+1,remocao de pelos,formato,SSIM,0.856709,0.901362,0.0446526
+2,segmentacao (otsu),param,dice,0.773526,0.793646,0.0201206
+3,refinamento,k_abertura,dice,0.803742,0.822371,0.0186289
+1,remocao de pelos,metodo,SSIM,0.856709,0.874934,0.0182249
+3,refinamento,k_fechamento,dice,0.822371,0.835166,0.0127948
+3,suavizacao do contorno,fourier,dice,0.812906,0.824816,0.0119103
+1,remocao de pelos,radius,SSIM,0.845716,0.857002,0.0112861
+2,segmentacao (crescimento),param,dice,0.712053,0.722752,0.0106987
+3,suavizacao do contorno,poligono,dice,0.817523,0.824355,0.00683277
+3,refinamento,k,dice,0.819444,0.824371,0.00492625
+2,segmentacao (otsu),vinheta,dice,0.790182,0.793646,0.00346416
+3,suavizacao do contorno,mediana,dice,0.82326,0.824719,0.00145908
+3,refinamento,formato,dice,0.823435,0.824342,0.000906423
+2,segmentacao (crescimento),vinheta,dice,0.721966,0.722376,0.000409918
+1,remocao de pelos,radius,Dice_pelos,0.245757,0.245757,0
+1,remocao de pelos,metodo,Dice_pelos,0.245757,0.245757,0

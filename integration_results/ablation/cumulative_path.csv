@@ -1,0 +1,19 @@
+etapa,media,delta,metodo
+nenhuma etapa,0.763176,0,otsu
+Remover pelos,0.766591,0.00341466,otsu
+Suavizar canal,0.790182,0.0235912,otsu
+Excluir vinheta,0.793646,0.00346416,otsu
+Abertura,0.79373,8.33113e-05,otsu
+Fechamento,0.793826,9.6778e-05,otsu
+Preencher buracos,0.798037,0.00421017,otsu
+Selecionar região,0.824342,0.0263051,otsu
+Suavizar contorno,0.82434,-1.95245e-06,otsu
+nenhuma etapa,0.700067,0,crescimento
+Remover pelos,0.708028,0.00796132,crescimento
+Suavizar canal,0.722376,0.0143478,crescimento
+Excluir vinheta,0.721966,-0.000409918,crescimento
+Abertura,0.721936,-3.02315e-05,crescimento
+Fechamento,0.721991,5.54953e-05,crescimento
+Preencher buracos,0.740649,0.0186572,crescimento
+Selecionar região,0.740649,0,crescimento
+Suavizar contorno,0.741749,0.00110062,crescimento
