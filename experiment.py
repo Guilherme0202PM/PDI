@@ -1,7 +1,7 @@
 """Infraestrutura comum dos experimentos das Partes 2 e 3.
 
-Um experimento é uma máquina de estados com as fases PREPARAR → EXECUTAR → AGREGAR → SALVAR → PLOTAR
-(ou PREPARAR → CARREGAR → PLOTAR, que só relê os CSVs já salvos e refaz as figuras). Cada experimento
+Um experimento é uma máquina de estados com as fases PREPARAR -> EXECUTAR -> AGREGAR -> SALVAR -> PLOTAR
+(ou PREPARAR -> CARREGAR -> PLOTAR, que só relê os CSVs já salvos e refaz as figuras). Cada experimento
 implementa apenas as fases que mudam:
 
     class MeuExperimento(Experiment):
@@ -20,7 +20,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from functools import cached_property
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -193,29 +193,49 @@ class Candidate:
     labels: Mapping[str, Any] = field(default_factory=dict)
 
 
+Scorer = Callable[[Any, Sample, Sample], Mapping[str, Any]]  # (chave, amostra de entrada, resultado) -> colunas
+Labeler = Callable[[Any], Mapping[str, Any]]  # chave da amostra -> colunas que a identificam
+
+
+def _segmentation_score(metrics: Sequence[str], key: Any, sample: Sample, result: Sample) -> Mapping[str, Any]:
+    """Pontuação padrão: métricas de segmentação do resultado contra a referência da amostra."""
+    return result.metrics().as_dict(metrics)
+
+
+def _id_label(key: Any) -> Mapping[str, Any]:
+    """Rótulo padrão: a chave da amostra é o identificador da imagem."""
+    return {PairColumn.ID: key}
+
+
 def _evaluation_row(
-    sample_id: str, sample: Sample, candidate: Candidate, metrics: Sequence[str], time_column: str | None
+    key: Any, sample: Sample, candidate: Candidate, time_column: str | None, score: Scorer, label: Labeler
 ) -> dict[str, Any]:
     start = time.perf_counter()
     result = candidate.machine.execute(sample)
     elapsed = {} if time_column is None else {time_column: time.perf_counter() - start}
-    return {PairColumn.ID: sample_id, **candidate.labels, **elapsed, **result.metrics().as_dict(metrics)}
+    return {**label(key), **candidate.labels, **elapsed, **score(key, sample, result)}
 
 
 def evaluate_candidates(
-    samples: Mapping[str, Sample],
+    samples: Mapping[Any, Sample],
     candidates: Sequence[Candidate],
     metrics: Sequence[str] = ALL_METRICS,
     time_column: str | None = None,
     progress: Progress | None = None,
+    score: Scorer | None = None,
+    label: Labeler | None = None,
 ) -> pd.DataFrame:
-    """Uma linha por (amostra, candidato), amostra a amostra: `id`, rótulos, tempo (opcional) e métricas.
+    """Uma linha por (amostra, candidato), amostra a amostra: rótulos, tempo (opcional) e pontuação.
 
-    O tempo medido é só o da execução da máquina, sem o cálculo das métricas.
+    Por padrão a chave é o `id` da imagem e a pontuação são as métricas de segmentação. Para outros
+    experimentos, `label(chave)` dá as colunas que identificam a amostra (a chave pode ser uma tupla) e
+    `score(chave, amostra, resultado)` calcula as colunas de resultado. O tempo medido é só o da execução
+    da máquina, sem a pontuação.
     """
+    score = score or partial(_segmentation_score, metrics)
     rows = [
-        _evaluation_row(sample_id, sample, candidate, metrics, time_column)
-        for sample_id, sample in track(samples.items(), progress)
+        _evaluation_row(key, sample, candidate, time_column, score, label or _id_label)
+        for key, sample in track(samples.items(), progress)
         for candidate in candidates
     ]
     return pd.DataFrame(rows)

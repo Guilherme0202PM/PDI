@@ -27,6 +27,7 @@ from dataset import (
     Subset,
     Version,
     _list_drive_files,
+    inspect_pairs,
     isic_subsets,
     load_pairs,
     load_valid_pairs,
@@ -68,6 +69,7 @@ from postprocessing import (
     refinement,
 )
 from preprocessing import (
+    INITIAL_PREPROCESSING,
     MASK_ON,
     SELECTED_PREPROCESSING,
     ElementShape,
@@ -77,7 +79,9 @@ from preprocessing import (
     Sample,
     Standardize,
     extract_contour,
+    hair_removal_machine,
     preprocess,
+    standardize_image,
 )
 from segmentation import (
     CANDIDATE_CHANNELS,
@@ -1007,6 +1011,113 @@ def test_save_figure_does_not_depend_on_the_screen_dpi():
             save_figure(figure, Path(folder) / f"{screen_dpi}.png", dpi=80)
             saved.append(cv2.imread(str(Path(folder) / f"{screen_dpi}.png")))
     assert saved[0].shape == saved[1].shape and np.array_equal(saved[0], saved[1])
+
+
+# ============================================================================
+# Parte 1: padronização, detector de pelos, baseline e relatórios
+# ============================================================================
+def image_with_hair_line() -> np.ndarray:
+    image = np.full((120, 160, 3), SKIN_BGR, np.uint8)
+    cv2.line(image, (10, 60), (150, 60), (20, 20, 20), 2)
+    return image
+
+
+def test_standardize_image_matches_the_state_and_keeps_the_aspect():
+    image = np.random.default_rng(1).integers(0, 256, (300, 600, 3), dtype=np.uint8)
+    small = standardize_image(image, 100)
+    assert small.shape == (50, 100, 3)
+    assert np.array_equal(small, Standardize(100).execute(Sample(image=image)).image)
+
+
+def test_standardize_image_enlarges_with_linear_interpolation():
+    image = np.zeros((40, 80, 3), np.uint8)
+    assert standardize_image(image, 160).shape == (80, 160, 3)
+
+
+def test_hair_analysis_exposes_the_detection_steps():
+    image = image_with_hair_line()
+    remover = RemoveHair(SELECTED_PREPROCESSING)
+    analysis = remover.analyze(image)
+    assert np.array_equal(analysis.gray, cv2.cvtColor(image, cv2.COLOR_BGR2GRAY))
+    assert np.array_equal(analysis.blackhat, cv2.subtract(analysis.closing, analysis.gray))
+    assert analysis.closing[60, 80] >= analysis.gray[60, 80] and analysis.hair_mask[60, 80] == MASK_ON
+    assert np.array_equal(remover.detect(image), analysis.hair_mask)
+
+
+def test_skip_hair_removal_keeps_the_image_and_returns_an_empty_mask():
+    image = image_with_hair_line()
+    result = hair_removal_machine(None).execute(Sample(image=image))
+    assert np.array_equal(result.image, image) and result.hair_mask.shape == image.shape[:2]
+    assert not result.hair_mask.any() and result.hair_mask.dtype == np.uint8
+
+
+def test_hair_removal_machine_runs_the_configured_removal():
+    image = image_with_hair_line()
+    result = hair_removal_machine(SELECTED_PREPROCESSING).execute(Sample(image=image))
+    assert result.hair_mask[60, 80] == MASK_ON and np.abs(result.image[60, 80].astype(int) - SKIN_BGR).max() < 10
+
+
+def test_initial_preprocessing_is_the_starting_point_of_the_experiments():
+    initial = INITIAL_PREPROCESSING
+    assert (initial.kernel_size, initial.threshold, initial.radius) == (17, 10, 3)
+    assert initial.element_shape is ElementShape.RECTANGLE and initial.method is InpaintMethod.TELEA
+
+
+def test_preprocessing_config_json_without_size_round_trips():
+    data = INITIAL_PREPROCESSING.to_json_dict(with_size=False)
+    assert list(data) == ["kernel_size", "threshold", "radius", "formato", "metodo"]
+    assert PreprocessingConfig.from_json_dict(data) == INITIAL_PREPROCESSING
+
+
+def test_load_pairs_reports_the_counts():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        write_pair(folder, "ISIC_0000001")
+        cv2.imwrite(str(folder / "ISIC_0000002.jpg"), np.zeros((4, 4, 3), np.uint8))  # sem referência
+        messages = []
+        pairs = load_pairs(folder, folder, log=messages.append)
+        assert len(pairs) == 1
+        assert messages == [
+            "Total de imagens: 2", "Total de máscaras: 1", "Pares encontrados: 1", "Imagens sem máscara: 1"
+        ]  # fmt: skip
+
+
+def test_inspect_pairs_reports_each_check():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        write_pair(folder, "ISIC_0000001")
+        write_pair(folder, "ISIC_0000002", reference_value=128)
+        write_pair(folder, "ISIC_0000003", reference_shape=(5, 5))
+        report = inspect_pairs(load_pairs(folder, folder))
+        assert list(report.columns) == [
+            "id", "imagem_valida", "mascara_valida", "mesmas_dimensoes", "mascara_binaria", "altura", "largura", "valido"
+        ]  # fmt: skip
+        assert list(report["valido"]) == [True, False, False]
+        assert list(report["mascara_binaria"]) == [True, False, True] and list(report["mesmas_dimensoes"]) == [
+            True,
+            True,
+            False,
+        ]
+        assert report.loc[0, ["altura", "largura"]].tolist() == [10, 10]
+
+
+def test_evaluate_candidates_accepts_tuple_keys_custom_labels_and_scores():
+    samples = {
+        ("ISIC_1", 5): Sample(mask=np.full((4, 4), MASK_ON, np.uint8)),
+        ("ISIC_1", 15): Sample(mask=np.zeros((4, 4), np.uint8)),
+    }
+    candidates = [Candidate(refinement([]), {"metodo": "a"}), Candidate(refinement([FillHoles()]), {"metodo": "b"})]
+
+    def label(key):
+        return {"id": key[0], "quantidade": key[1]}
+
+    def score(key, sample, result):
+        return {"area": int(np.count_nonzero(result.mask))}
+
+    table = evaluate_candidates(samples, candidates, time_column="tempo", label=label, score=score)
+    assert list(table.columns) == ["id", "quantidade", "metodo", "tempo", "area"]
+    assert list(table["quantidade"]) == [5, 5, 15, 15] and list(table["metodo"]) == ["a", "b", "a", "b"]
+    assert list(table["area"]) == [16, 16, 0, 0] and (table["tempo"] >= 0).all()
 
 
 if __name__ == "__main__":
