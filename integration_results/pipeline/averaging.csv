@@ -1,0 +1,7 @@
+media,dice,jaccard,precisao,sensibilidade,especificidade,taxa_fp,taxa_fn,conjunto
+macro (por imagem),0.824409,0.751379,0.917606,0.801445,0.966871,0.0331286,0.198555,validacao
+micro (pixels somados),0.758389,0.61081,0.874824,0.669307,0.968573,0.0314273,0.330693,validacao
+micro (cada imagem com peso 1),0.79615,0.661336,0.875943,0.72968,0.962071,0.0379287,0.27032,validacao
+macro (por imagem),0.817894,0.739348,0.918236,0.79492,0.961005,0.0379945,0.20508,teste
+micro (pixels somados),0.745386,0.594115,0.875458,0.648965,0.961165,0.0388345,0.351035,teste
+micro (cada imagem com peso 1),0.779958,0.639288,0.880987,0.699717,0.963268,0.0367323,0.300283,teste

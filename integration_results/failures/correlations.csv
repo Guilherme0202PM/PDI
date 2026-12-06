@@ -1,0 +1,6 @@
+variavel,rho_spearman,p_valor,n,p_holm
+contraste_lab,0.507063,2.24485e-66,999,1.12243e-65
+fracao_lesao,-0.245752,3.20027e-15,1000,1.28011e-14
+toca_borda,-0.215108,6.22376e-12,1000,1.86713e-11
+fracao_vinheta,0.151853,1.40699e-06,1000,2.81398e-06
+fracao_pelos,0.130653,3.40979e-05,1000,3.40979e-05

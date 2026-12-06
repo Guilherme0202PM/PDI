@@ -1,0 +1,2 @@
+comparacao,n,delta_medio,delta_mediano,ic_inf,ic_sup,wilcoxon_w,p_valor,r_bisserial,melhorou,piorou
+otsu - crescimento (pipeline completo),100,0.0825906,0.0317142,0.039884,0.12979,1198,5.05103e-06,0.525545,74,26

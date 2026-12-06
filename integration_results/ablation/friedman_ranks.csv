@@ -1,0 +1,21 @@
+configuracao,rank_medio,metodo
+sem abertura,3.915,otsu
+sem remover pelos,4.42,otsu
+sem excluir vinheta,4.745,otsu
+sem preencher buracos,4.755,otsu
+pipeline completo,4.755,otsu
+sem selecionar região,4.87,otsu
+sem suavizar contorno,4.89,otsu
+sem fechamento,5.99,otsu
+sem suavizar canal,8.3,otsu
+nenhuma etapa,8.36,otsu
+sem remover pelos,4.465,crescimento
+sem abertura,4.595,crescimento
+sem preencher buracos,5.38,crescimento
+sem selecionar região,5.38,crescimento
+pipeline completo,5.38,crescimento
+sem excluir vinheta,5.405,crescimento
+sem fechamento,5.47,crescimento
+sem suavizar canal,5.635,crescimento
+sem suavizar contorno,6.23,crescimento
+nenhuma etapa,7.06,crescimento

@@ -1,0 +1,111 @@
+parte,etapa,parametro,valor,metrica,media,desvio,n,selecionado
+1,remocao de pelos,formato,cross,SSIM,0.901362,0.0402182,4,False
+1,remocao de pelos,formato,ellipse,SSIM,0.869585,0.0509344,4,False
+1,remocao de pelos,formato,rect,SSIM,0.856709,0.0540334,4,True
+1,remocao de pelos,formato,cross,Dice_pelos,0.346004,0.105815,4,False
+1,remocao de pelos,formato,ellipse,Dice_pelos,0.272985,0.099605,4,False
+1,remocao de pelos,formato,rect,Dice_pelos,0.245757,0.091593,4,True
+1,remocao de pelos,kernel_size,13,SSIM,0.876342,0.0488609,4,False
+1,remocao de pelos,kernel_size,17,SSIM,0.856709,0.0540334,4,False
+1,remocao de pelos,kernel_size,21,SSIM,0.841456,0.0568092,4,False
+1,remocao de pelos,kernel_size,25,SSIM,0.829967,0.0585293,4,False
+1,remocao de pelos,kernel_size,5,SSIM,0.922421,0.0226186,4,False
+1,remocao de pelos,kernel_size,9,SSIM,0.906133,0.0368248,4,True
+1,remocao de pelos,kernel_size,13,Dice_pelos,0.286108,0.103384,4,False
+1,remocao de pelos,kernel_size,17,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,kernel_size,21,Dice_pelos,0.217322,0.0800539,4,False
+1,remocao de pelos,kernel_size,25,Dice_pelos,0.197176,0.0702257,4,False
+1,remocao de pelos,kernel_size,5,Dice_pelos,0.435035,0.0946506,4,False
+1,remocao de pelos,kernel_size,9,Dice_pelos,0.35626,0.110547,4,True
+1,remocao de pelos,metodo,navier_stokes,SSIM,0.874934,0.0485691,4,True
+1,remocao de pelos,metodo,telea,SSIM,0.856709,0.0540334,4,False
+1,remocao de pelos,metodo,navier_stokes,Dice_pelos,0.245757,0.091593,4,True
+1,remocao de pelos,metodo,telea,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,radius,1,SSIM,0.857002,0.0545538,4,True
+1,remocao de pelos,radius,3,SSIM,0.856709,0.0540334,4,False
+1,remocao de pelos,radius,5,SSIM,0.852395,0.0551417,4,False
+1,remocao de pelos,radius,7,SSIM,0.84888,0.0560454,4,False
+1,remocao de pelos,radius,9,SSIM,0.845716,0.056697,4,False
+1,remocao de pelos,radius,1,Dice_pelos,0.245757,0.091593,4,True
+1,remocao de pelos,radius,3,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,radius,5,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,radius,7,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,radius,9,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,threshold,10,SSIM,0.856709,0.0540334,4,False
+1,remocao de pelos,threshold,15,SSIM,0.901771,0.0408602,4,False
+1,remocao de pelos,threshold,20,SSIM,0.933055,0.0294802,4,False
+1,remocao de pelos,threshold,25,SSIM,0.953855,0.0218681,4,False
+1,remocao de pelos,threshold,30,SSIM,0.966953,0.0169582,4,False
+1,remocao de pelos,threshold,5,SSIM,0.796172,0.0612685,4,False
+1,remocao de pelos,threshold,10,Dice_pelos,0.245757,0.091593,4,False
+1,remocao de pelos,threshold,15,Dice_pelos,0.364221,0.112608,4,False
+1,remocao de pelos,threshold,20,Dice_pelos,0.473708,0.110308,4,False
+1,remocao de pelos,threshold,25,Dice_pelos,0.565812,0.0922596,4,False
+1,remocao de pelos,threshold,30,Dice_pelos,0.634039,0.0706823,4,False
+1,remocao de pelos,threshold,5,Dice_pelos,0.137553,0.0400893,4,False
+2,segmentacao (otsu),canal,B,dice,0.701935,0.257081,100,False
+2,segmentacao (otsu),canal,G,dice,0.629462,0.264481,100,False
+2,segmentacao (otsu),canal,S,dice,0.793646,0.23333,100,True
+2,segmentacao (otsu),param,1,dice,0.773526,0.232914,100,False
+2,segmentacao (otsu),param,2,dice,0.778627,0.231828,100,False
+2,segmentacao (otsu),param,4,dice,0.785982,0.231821,100,False
+2,segmentacao (otsu),param,6,dice,0.790084,0.232789,100,False
+2,segmentacao (otsu),param,8,dice,0.793646,0.23333,100,True
+2,segmentacao (otsu),vinheta,False,dice,0.790182,0.23411,100,False
+2,segmentacao (otsu),vinheta,True,dice,0.793646,0.23333,100,True
+2,segmentacao (crescimento),canal,B,dice,0.722376,0.266936,100,True
+2,segmentacao (crescimento),canal,G,dice,0.657091,0.263125,100,False
+2,segmentacao (crescimento),canal,S,dice,0.722714,0.272035,100,False
+2,segmentacao (crescimento),param,1,dice,0.712053,0.273802,100,False
+2,segmentacao (crescimento),param,2,dice,0.713063,0.273617,100,False
+2,segmentacao (crescimento),param,4,dice,0.721173,0.268638,100,False
+2,segmentacao (crescimento),param,6,dice,0.722752,0.268174,100,False
+2,segmentacao (crescimento),param,8,dice,0.722376,0.266936,100,True
+2,segmentacao (crescimento),vinheta,False,dice,0.722376,0.266936,100,True
+2,segmentacao (crescimento),vinheta,True,dice,0.721966,0.266702,100,False
+2,segmentacao (crescimento),tolerancia,12,dice,0.451137,0.24128,100,False
+2,segmentacao (crescimento),tolerancia,20,dice,0.571939,0.254605,100,False
+2,segmentacao (crescimento),tolerancia,36,dice,0.687603,0.264595,100,False
+2,segmentacao (crescimento),tolerancia,48,dice,0.722376,0.266936,100,True
+2,segmentacao (crescimento),tolerancia,70,dice,0.714218,0.284075,100,False
+3,refinamento,k,3,dice,0.82237,,,False
+3,refinamento,k,5,dice,0.822669,,,False
+3,refinamento,k,9,dice,0.824342,,,True
+3,refinamento,k,15,dice,0.824371,,,False
+3,refinamento,k,25,dice,0.823629,,,False
+3,refinamento,k,41,dice,0.822842,,,False
+3,refinamento,k,61,dice,0.819444,,,False
+3,refinamento,formato,retangulo,dice,0.824311,,,False
+3,refinamento,formato,elipse,dice,0.824342,,,True
+3,refinamento,formato,cruz,dice,0.823435,,,False
+3,refinamento,k_abertura,0,dice,0.822371,,,False
+3,refinamento,k_abertura,5,dice,0.822353,,,False
+3,refinamento,k_abertura,15,dice,0.819378,,,False
+3,refinamento,k_abertura,31,dice,0.819805,,,False
+3,refinamento,k_abertura,61,dice,0.803742,,,False
+3,refinamento,k_fechamento,0,dice,0.822371,,,False
+3,refinamento,k_fechamento,5,dice,0.822694,,,False
+3,refinamento,k_fechamento,15,dice,0.824887,,,False
+3,refinamento,k_fechamento,31,dice,0.825611,,,False
+3,refinamento,k_fechamento,61,dice,0.835166,,,False
+3,suavizacao do contorno,fourier,3,dice,0.812906,,,False
+3,suavizacao do contorno,fourier,5,dice,0.820296,,,False
+3,suavizacao do contorno,fourier,8,dice,0.82434,,,True
+3,suavizacao do contorno,fourier,15,dice,0.824816,,,False
+3,suavizacao do contorno,fourier,30,dice,0.824556,,,False
+3,suavizacao do contorno,fourier,60,dice,0.824378,,,False
+3,suavizacao do contorno,gaussiano,1,dice,0.824414,,,False
+3,suavizacao do contorno,gaussiano,2,dice,0.824503,,,False
+3,suavizacao do contorno,gaussiano,4,dice,0.824386,,,False
+3,suavizacao do contorno,gaussiano,8,dice,0.822052,,,False
+3,suavizacao do contorno,gaussiano,16,dice,0.808757,,,False
+3,suavizacao do contorno,gaussiano,32,dice,0.755878,,,False
+3,suavizacao do contorno,mediana,5,dice,0.82435,,,False
+3,suavizacao do contorno,mediana,15,dice,0.824504,,,False
+3,suavizacao do contorno,mediana,31,dice,0.824719,,,False
+3,suavizacao do contorno,mediana,61,dice,0.82326,,,False
+3,suavizacao do contorno,poligono,1,dice,0.824355,,,False
+3,suavizacao do contorno,poligono,2,dice,0.824329,,,False
+3,suavizacao do contorno,poligono,5,dice,0.823879,,,False
+3,suavizacao do contorno,poligono,10,dice,0.822317,,,False
+3,suavizacao do contorno,poligono,20,dice,0.817523,,,False

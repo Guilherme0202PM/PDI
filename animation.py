@@ -1,0 +1,263 @@
+from __future__ import annotations
+
+import shutil
+import tempfile
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pandas as pd
+from manim import (
+    DOWN,
+    LEFT,
+    RIGHT,
+    UP,
+    Create,
+    FadeIn,
+    FadeTransform,
+    GrowFromEdge,
+    ImageMobject,
+    Line,
+    Rectangle,
+    Scene,
+    Square,
+    Text,
+    Transform,
+    ValueTracker,
+    VGroup,
+    always_redraw,
+    tempconfig,
+)
+
+from evaluation import ErrorLabel
+from pipeline import TraceFrame
+from plots import AQUA, BLUE, ERROR_COLORS, ERROR_NAMES, IMPROVED, NEUTRAL, ORANGE, WORSENED, step_visual
+
+BACKGROUND = "#1a1a19"
+TEXT_LIGHT, TEXT_MUTED = "#f0efec", "#8f8e88"
+HIGHLIGHT = "#3987e5"
+MAX_PICTURE_SIDE = 480
+PICTURE_HEIGHT = 4.6
+STEP_FONT, TITLE_FONT, LABEL_FONT = 17, 30, 20
+METER_HEIGHT, METER_WIDTH = 4.2, 0.45
+STEP_SECONDS, HOLD_SECONDS = 0.9, 0.5
+BAR_WIDTH = 0.7
+CHART_WIDTH, CHART_HEIGHT = 11.0, 4.6
+QUALITIES = ("low_quality", "medium_quality", "high_quality")
+
+
+@dataclass(frozen=True)
+class AnimationFrame:
+    title: str
+    picture: np.ndarray
+    dice: float | None
+
+
+def as_rgb(picture: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(picture, cv2.COLOR_GRAY2RGB) if picture.ndim == 2 else picture
+
+
+def shrink(picture: np.ndarray, max_side: int = MAX_PICTURE_SIDE) -> np.ndarray:
+    scale = max_side / max(picture.shape[:2])
+    if scale >= 1:
+        return picture
+    size = (round(picture.shape[1] * scale), round(picture.shape[0] * scale))
+    return cv2.resize(picture, size, interpolation=cv2.INTER_AREA)
+
+
+def animation_frames(frames: Sequence[TraceFrame]) -> list[AnimationFrame]:
+    return [
+        AnimationFrame(
+            frame.name,
+            shrink(as_rgb(step_visual(frame))),
+            None if frame.evaluation is None else frame.evaluation.metrics.dice,
+        )
+        for frame in frames
+    ]
+
+
+def picture_mobject(picture: np.ndarray) -> ImageMobject:
+    return ImageMobject(picture).set_height(PICTURE_HEIGHT).move_to(RIGHT * 0.4 + DOWN * 0.2)
+
+
+def step_list(frames: Sequence[AnimationFrame]) -> VGroup:
+    items = VGroup(
+        *(Text(f"{i}. {frame.title}", font_size=STEP_FONT, color=TEXT_MUTED) for i, frame in enumerate(frames))
+    )
+    return items.arrange(DOWN, aligned_edge=LEFT, buff=0.16).to_edge(LEFT, buff=0.35)
+
+
+def error_legend() -> VGroup:
+    entries = [
+        VGroup(
+            Square(0.22, fill_color=ERROR_COLORS[label], fill_opacity=1, stroke_width=0),
+            Text(ERROR_NAMES[label], font_size=16, color=TEXT_LIGHT),
+        ).arrange(RIGHT, buff=0.12)
+        for label in (ErrorLabel.TP, ErrorLabel.FP, ErrorLabel.FN)
+    ]
+    return VGroup(*entries).arrange(RIGHT, buff=0.45).to_edge(DOWN, buff=0.25)
+
+
+class PipelineScene(Scene):
+    frames: list[AnimationFrame] = []
+    image_name: str = ""
+
+    def construct(self) -> None:
+        self.camera.background_color = BACKGROUND
+        frames = self.frames
+        steps = step_list(frames)
+        title = Text(frames[0].title, font_size=TITLE_FONT, color=TEXT_LIGHT).to_edge(UP, buff=0.3)
+        subtitle = Text(self.image_name, font_size=16, color=TEXT_MUTED).next_to(title, DOWN, buff=0.1)
+        picture = picture_mobject(frames[0].picture)
+        tracker = ValueTracker(0.0)
+        meter = self.dice_meter(tracker)
+        self.play(FadeIn(steps), FadeIn(title), FadeIn(subtitle), FadeIn(picture))
+        steps[0].set_color(HIGHLIGHT)
+        legend_shown = False
+        for index, frame in enumerate(frames[1:], start=1):
+            new_picture = picture_mobject(frame.picture)
+            new_title = Text(frame.title, font_size=TITLE_FONT, color=TEXT_LIGHT).to_edge(UP, buff=0.3)
+            animations = [
+                FadeTransform(picture, new_picture),
+                Transform(title, new_title),
+                steps[index].animate.set_color(HIGHLIGHT),
+                steps[index - 1].animate.set_color(TEXT_LIGHT),
+            ]
+            if frame.dice is not None:
+                if not legend_shown:
+                    self.play(FadeIn(meter), FadeIn(error_legend()), run_time=0.4)
+                    legend_shown = True
+                animations.append(tracker.animate.set_value(frame.dice))
+            self.play(*animations, run_time=STEP_SECONDS)
+            picture = new_picture
+            self.wait(HOLD_SECONDS)
+        self.wait(1.5)
+
+    @staticmethod
+    def dice_meter(tracker: ValueTracker) -> VGroup:
+        frame = (
+            Rectangle(width=METER_WIDTH, height=METER_HEIGHT, stroke_color=TEXT_MUTED, stroke_width=2)
+            .to_edge(RIGHT, buff=0.9)
+            .shift(DOWN * 0.2)
+        )
+        bottom = frame.get_bottom()
+
+        def fill() -> Rectangle:
+            height = max(1e-3, tracker.get_value() * METER_HEIGHT)
+            bar = Rectangle(width=METER_WIDTH, height=height, fill_color=AQUA, fill_opacity=0.9, stroke_width=0)
+            return bar.move_to(bottom + UP * height / 2)
+
+        value = always_redraw(
+            lambda: Text(f"{tracker.get_value():.3f}", font_size=28, color=TEXT_LIGHT).next_to(frame, UP, buff=0.2)
+        )
+        label = Text("Dice", font_size=LABEL_FONT, color=TEXT_MUTED).next_to(frame, DOWN, buff=0.15)
+        return VGroup(frame, always_redraw(fill), value, label)
+
+
+class ContributionScene(Scene):
+    path: pd.DataFrame = pd.DataFrame()
+    method: str = ""
+
+    def construct(self) -> None:
+        self.camera.background_color = BACKGROUND
+        path = self.path.reset_index(drop=True)
+        levels = path["media"].to_numpy()
+        final = levels[0] + path["delta"].iloc[1:].sum()
+        low = max(0.0, min(levels.min(), final) - 0.05)
+        high = min(1.0, max(levels.max(), final) + 0.03)
+        scale = CHART_HEIGHT / (high - low)
+        origin = DOWN * 2.6 + LEFT * CHART_WIDTH / 2
+        step = CHART_WIDTH / (len(path) + 1)
+
+        def y(value: float) -> float:
+            return (value - low) * scale
+
+        title = Text(f"Contribuição de cada etapa ({self.method})", font_size=TITLE_FONT, color=TEXT_LIGHT).to_edge(
+            UP, buff=0.3
+        )
+        axis = Line(origin, origin + RIGHT * CHART_WIDTH, color=TEXT_MUTED, stroke_width=2)
+        self.play(FadeIn(title), Create(axis))
+        level = levels[0]
+        bars = []
+        for index, row in path.iterrows():
+            x = origin + RIGHT * (index + 0.5) * step
+            if index == 0:
+                bar, edge, color = self.bar(x, low, level, y, NEUTRAL), DOWN, NEUTRAL
+                text = f"{level:.3f}"
+            else:
+                delta = row["delta"]
+                color = IMPROVED if delta >= 0 else WORSENED
+                bar = self.bar(x, level, level + delta, y, color)
+                edge = DOWN if delta >= 0 else UP
+                level += delta
+                text = f"{delta:+.3f}"
+            name = (
+                Text(row["etapa"], font_size=14, color=TEXT_LIGHT)
+                .rotate(0.6)
+                .next_to(origin + RIGHT * (index + 0.5) * step, DOWN, buff=0.35)
+            )
+            value = Text(text, font_size=15, color=TEXT_LIGHT).next_to(bar, UP, buff=0.08)
+            self.play(GrowFromEdge(bar, edge), FadeIn(name), FadeIn(value), run_time=0.7)
+            bars.append(bar)
+        x = origin + RIGHT * (len(path) + 0.5) * step
+        final_bar = self.bar(x, low, level, y, ORANGE if level < levels[0] else BLUE)
+        label = Text(f"final {level:.3f}", font_size=16, color=TEXT_LIGHT).next_to(final_bar, UP, buff=0.08)
+        self.play(GrowFromEdge(final_bar, DOWN), FadeIn(label), run_time=0.8)
+        self.wait(2)
+
+    @staticmethod
+    def bar(x: np.ndarray, start: float, end: float, y, color: str) -> Rectangle:
+        bottom, top = sorted((y(start), y(end)))
+        height = max(top - bottom, 0.02)
+        rectangle = Rectangle(width=BAR_WIDTH, height=height, fill_color=color, fill_opacity=0.95, stroke_width=0)
+        return rectangle.move_to(x + UP * (bottom + height / 2))
+
+
+def render(
+    scene_class: type[Scene], output_dir: Path | str, name: str, file_format: str = "mp4", quality: str = "low_quality"
+) -> Path:
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as media:
+        options = {
+            "media_dir": media,
+            "output_file": name,
+            "format": file_format,
+            "quality": quality,
+            "disable_caching": True,
+            "verbosity": "WARNING",
+            "progress_bar": "none",
+        }
+        with tempconfig(options):
+            scene = scene_class()
+            scene.render()
+            produced = Path(scene.renderer.file_writer.movie_file_path)
+        destination = output_dir / f"{name}{produced.suffix}"
+        shutil.move(produced, destination)
+    return destination
+
+
+def render_pipeline_animation(
+    frames: Sequence[TraceFrame],
+    output_dir: Path | str,
+    name: str = "pipeline_steps",
+    image_name: str = "",
+    file_format: str = "mp4",
+    quality: str = "low_quality",
+) -> Path:
+    scene = type("PipelineSteps", (PipelineScene,), {"frames": animation_frames(frames), "image_name": image_name})
+    return render(scene, output_dir, name, file_format, quality)
+
+
+def render_contribution_animation(
+    path: pd.DataFrame,
+    method: str,
+    output_dir: Path | str,
+    name: str = "",
+    file_format: str = "mp4",
+    quality: str = "low_quality",
+) -> Path:
+    scene = type("Contributions", (ContributionScene,), {"path": path, "method": method})
+    return render(scene, output_dir, name or f"contributions_{method}", file_format, quality)
