@@ -12,8 +12,7 @@
 - [8. Limitações](#8-limitações)
 - [9. Organização dos arquivos](#9-organização-dos-arquivos)
 - [10. Para a Parte 4](#10-para-a-parte-4)
-- [11. Padrão de código e migração das Partes 1 e 2](#11-padrão-de-código-e-migração-das-partes-1-e-2)
-- [12. Referências](#12-referências)
+- [11. Referências](#11-referências)
 
 ## 1. Objetivos
 
@@ -340,29 +339,7 @@ stateDiagram-v2
 
 **Atenção:** as classes do pós-processamento (`Stage`, `Smoother`, `Measure`...) estão em `postprocessing.py`, mas os experimentos e a análise de falhas moram no notebook 03; copie a estrutura dele se precisar de algo parecido.
 
-## 11. Padrão de código e migração das Partes 1 e 2
-
-Convenções adotadas nos módulos (e que as Partes 1 e 2 vão seguir em um PR separado):
-
-- identificadores em inglês; comentários, docstrings, textos e nomes de colunas e arquivos de resultado em português;
-- constantes nomeadas e `Enum`s no lugar de números e strings soltos; dataclasses imutáveis para configurações e contextos;
-- um estado (classe com `execute`) por etapa do pipeline, composto numa `StateMachine`;
-- funções curtas (até cerca de 25 linhas), complexidade ciclomática baixa (`radon cc`: nenhuma função acima de A) e no máximo 3 níveis de aninhamento;
-- código vetorizado em NumPy/OpenCV, sem laços sobre pixels.
-
-Os módulos de pré-processamento e segmentação foram extraídos do código dos notebooks 01 e 02 e **conferidos contra ele**: imagem sem pelos, máscaras de Otsu e de crescimento de regiões, diagnósticos (limiar, semente) e as seis métricas são idênticos nas 100 imagens da validação, e o Dice e o Jaccard por imagem coincidem exatamente com as linhas da `bateria.csv` da Parte 2 (1.360 linhas de 40 configurações, diferença máxima 0). Os notebooks 01, 02 e `pipeline.ipynb` **não foram alterados** e ainda têm suas cópias; migrá-los é trocar as células de definição por `import`:
-
-| Hoje, nos notebooks | Módulo |
-| --- | --- |
-| `padronizar_imagem`, `remover_pelos`, `preprocessar` | `preprocessing.py` (`Standardize`, `RemoveHair`, `PREPROCESSING`, `preprocess`) |
-| `extrair_canais`, `suavizar`, `mascara_vinheta`, `preparar_canal` | `segmentation.py` (`extract_channels`/`extract_channel`, `Smoothing`, `vignette_mask`, estados `ExtractChannel`, `SmoothChannel`, `ExcludeVignette`) |
-| `segmentar_otsu`, `segmentar_crescimento`, dicionários `PIPELINE_*` | `segmentation.py` (`OtsuThreshold`, `GrowRegion`, `SegmentationConfig`; `configuracao_final.json` lido por `from_json_dict`) |
-| `metricas_segmentacao`, `sobrepor` | `evaluation.py` (`SegmentationMetrics`, `overlay_contours`) |
-| `carregar_pares`, `validar_pares`, `caminho_cache`, `gerar_cache`, `carregar` | `dataset.py` (`load_pairs`, `validate_pairs`, `PreprocessedCache`, `Version`) |
-
-Ficam para esse PR: o acesso ao Google Drive no Colab (`preparar_dataset` e a autenticação) e o código exclusivo de cada notebook (estudo de histogramas, grades de configurações, ranking, piores casos). As importações dos módulos no Colab também precisam de uma célula de preparação, já que abrir o notebook pelo GitHub não traz os `.py` vizinhos.
-
-## 12. Referências
+## 11. Referências
 
 - Material de aula — PGC111 Processamento Digital de Imagens, FACOM/UFU.
 - Gonzalez, R. C.; Woods, R. E. *Digital Image Processing*, 4ª ed., cap. 9 (morfologia) e cap. 11 (descritores de fronteira e de Fourier).
