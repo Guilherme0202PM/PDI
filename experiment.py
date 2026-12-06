@@ -1,7 +1,7 @@
 """Infraestrutura comum dos experimentos das Partes 2 e 3.
 
-Um experimento é uma máquina de estados com as fases PREPARAR → EXECUTAR → AGREGAR → SALVAR → PLOTAR
-(ou PREPARAR → CARREGAR → PLOTAR, que só relê os CSVs já salvos e refaz as figuras). Cada experimento
+Um experimento é uma máquina de estados com as fases PREPARAR -> EXECUTAR -> AGREGAR -> SALVAR -> PLOTAR
+(ou PREPARAR -> CARREGAR -> PLOTAR, que só relê os CSVs já salvos e refaz as figuras). Cada experimento
 implementa apenas as fases que mudam:
 
     class MeuExperimento(Experiment):

@@ -2,7 +2,7 @@
 
 Cada configuração (`SegmentationConfig`) monta uma máquina linear sobre a mesma `Sample` do pré-processamento:
 
-    ExtractChannel → SmoothChannel → [ExcludeVignette] → OtsuThreshold | GrowRegion
+    ExtractChannel -> SmoothChannel -> [ExcludeVignette] -> OtsuThreshold | GrowRegion
 
     config = SegmentationConfig.otsu(Channel.S, Smoothing(SmoothingKind.GAUSSIAN, 8))
     sample = config.machine().execute(preprocess(image_path))
@@ -200,7 +200,7 @@ class OtsuThreshold(State[Sample]):
 
 @dataclass(frozen=True)
 class GrowRegion(State[Sample]):
-    """Crescimento de regiões a partir da semente no centro: |f(p) − f(semente)| ≤ tolerância."""
+    """Crescimento de regiões a partir da semente no centro: |f(p) - f(semente)| <= tolerância."""
 
     tolerance: int
 
@@ -318,7 +318,7 @@ def config_grid(
     tolerances: Sequence[int],
     channels: Sequence[Channel] = CANDIDATE_CHANNELS,
 ) -> list[SegmentationConfig]:
-    """Todas as combinações, na ordem: suavização → vinheta → método (Otsu e, depois, cada tolerância) → canal."""
+    """Todas as combinações, na ordem: suavização -> vinheta -> método (Otsu e, depois, cada tolerância) -> canal."""
     pairs = product(smoothings, vignettes)
     return [
         config for smoothing, vignette in pairs for config in _configs_for(smoothing, vignette, tolerances, channels)

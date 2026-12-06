@@ -1,4 +1,4 @@
-# Segmentação de lesões de pele — Parte 3: Pós-processamento, contorno e caracterização
+# Segmentação de lesões de pele - Parte 3: Pós-processamento, contorno e caracterização
 
 ## Sumário
 
@@ -24,7 +24,7 @@ Refinar a máscara binária produzida pela segmentação, extrair e suavizar o c
 - Medidas matemáticas de assimetria e de irregularidade da borda.
 - Comparação com e sem pós-processamento, análise de sensibilidade dos parâmetros e análise de falhas.
 
-O código usa funções vetorizadas do NumPy e do OpenCV. Os únicos laços são os que percorrem imagens ou combinações de parâmetros nos experimentos. O fluxo é organizado como uma **máquina de estados** (seção 4.1), com um motor genérico que pode ser reaproveitado pelas outras etapas.
+O código usa funções vetorizadas do NumPy e do OpenCV. Os únicos laços são os que percorrem imagens ou combinações de parâmetros nos experimentos. O fluxo é organizado como uma **máquina de estados** (seção 4.1).
 
 ## 2. Entrada e integração com as Partes 1 e 2
 
@@ -50,17 +50,17 @@ unzip ISIC2018_Task1_Validation_GroundTruth.zip -d dados
 
 Abra o `03_posprocessamento.ipynb` no Jupyter ou no VS Code (kernel do `.venv`), ou execute-o com `nbclient`. Ele faz tudo: gera (e guarda em `dados/cache/`) as máscaras de entrada com os módulos das Partes 1 e 2, mostra o passo a passo em uma imagem, executa os experimentos e apresenta os resultados. Com `RERUN_EXPERIMENTS = False` (padrão) ele reaproveita os CSVs de `resultados_posprocessamento/` e só refaz as figuras; com `True` recalcula tudo (cerca de 7 minutos).
 
-Experimentos: `PostProcessingComparison` (com × sem pós-processamento), `StageContribution`, `MorphologySensitivity`, `SmoothingSensitivity`, `RegionCriterionStudy` e `FailureAnalysis`.
+Experimentos: `PostProcessingComparison` (com x sem pós-processamento), `StageContribution`, `MorphologySensitivity`, `SmoothingSensitivity`, `RegionCriterionStudy` e `FailureAnalysis`.
 
 ## 4. Metodologia
 
 ```text
 máscara bruta (Otsu)
-  → abertura e fechamento (cv2.morphologyEx)
-  → preenchimento de buracos (cv2.floodFill do fundo)
-  → seleção de uma região (cv2.connectedComponentsWithStats)
-  → contorno (cv2.findContours) → reamostragem em 512 pontos
-  → suavização → medidas de assimetria e de irregularidade
+  -> abertura e fechamento (cv2.morphologyEx)
+  -> preenchimento de buracos (cv2.floodFill do fundo)
+  -> seleção de uma região (cv2.connectedComponentsWithStats)
+  -> contorno (cv2.findContours) -> reamostragem em 512 pontos
+  -> suavização -> medidas de assimetria e de irregularidade
 ```
 
 ### 4.1. Máquina de estados
@@ -69,7 +69,7 @@ O fluxo é uma máquina de estados finita. O motor (`state_machine.py`) é gené
 
 - **Estado:** classe com `execute(context) -> context`. As etapas de refinamento (`Opening`, `Closing`, `FillHoles`, `SelectRegion`), os suavizadores e o cálculo de medidas (`Measure`) são estados.
 - **Transição:** de um estado a outro, com guarda opcional. A primeira guarda verdadeira dispara.
-- **Máquina linear:** `StateMachine.linear([...])` encadeia os estados na **ordem da lista**; testar `fechamento → abertura` é só inverter a lista.
+- **Máquina linear:** `StateMachine.linear([...])` encadeia os estados na **ordem da lista**; testar `fechamento -> abertura` é só inverter a lista.
 - **Composição:** uma máquina também é um estado, então o refinamento (uma máquina) entra como um estado do fluxo completo.
 - **Trilha:** `steps()` devolve cada estado executado com o contexto resultante; é o que o notebook usa para mostrar o passo a passo.
 - **Validação e documentação:** `validate()` acusa estados inalcançáveis, becos sem saída e transições sombreadas; `to_mermaid()` gera os diagramas abaixo.
@@ -130,7 +130,7 @@ stateDiagram-v2
 
 - **Abertura e fechamento:** elemento estruturante (`ElementShape.ELLIPSE`, `RECTANGLE` ou `CROSS`) de tamanho ímpar, aplicados na ordem em que aparecem na lista de etapas.
 - **Preenchimento de buracos:** `floodFill` a partir de um canto de uma moldura de 1 px; o que o fundo não alcança é buraco e é unido à máscara.
-- **Seleção de região:** mantém um único componente conexo. Critério `maior` (maior área) ou `central`: entre os componentes com área ≥ 10 % da maior, o de centroide mais próximo do centro da imagem.
+- **Seleção de região:** mantém um único componente conexo. Critério `maior` (maior área) ou `central`: entre os componentes com área >= 10 % da maior, o de centroide mais próximo do centro da imagem.
 
 ### 4.3. Contorno e suavização
 
@@ -145,7 +145,7 @@ O contorno externo é reamostrado em 512 pontos igualmente espaçados em comprim
 
 ### 4.4. Assimetria
 
-A máscara é recortada e alinhada pelos momentos de segunda ordem (`cv2.moments`), com o centroide no centro e o eixo maior na horizontal. A assimetria é `1 − IoU` entre a lesão e sua versão espelhada (0 = simétrica):
+A máscara é recortada e alinhada pelos momentos de segunda ordem (`cv2.moments`), com o centroide no centro e o eixo maior na horizontal. A assimetria é `1 - IoU` entre a lesão e sua versão espelhada (0 = simétrica):
 
 - `assim_eixo_maior` e `assim_eixo_menor`: reflexão em cada eixo principal;
 - `assim_rot180`: rotação de 180° em torno do centroide;
@@ -158,9 +158,9 @@ A máscara é recortada e alinhada pelos momentos de segunda ordem (`cv2.moments
 | Compacidade | P² / (4πA) | 1 (círculo) |
 | Solidez | A / área do casco convexo | 1 |
 | Convexidade | perímetro do casco / P | 1 |
-| Energia de alta frequência | fração da energia dos descritores de Fourier (sem DC) nos harmônicos \|k\| ≥ 8 | 0 |
+| Energia de alta frequência | fração da energia dos descritores de Fourier (sem DC) nos harmônicos \|k\| >= 8 | 0 |
 
-A energia de alta frequência é invariante a translação, rotação e escala. Verificações com formas sintéticas (`tests.py`): círculo, elipse em vários ângulos (assimetria ≈ 0 em todos), "gota" (assimetria só no eixo menor) e estrela de 10 pontas.
+A energia de alta frequência é invariante a translação, rotação e escala. Verificações com formas sintéticas (`tests.py`): círculo, elipse em vários ângulos (assimetria ~ 0 em todos), "gota" (assimetria só no eixo menor) e estrela de 10 pontas.
 
 **Viés do perímetro em pixels:** o perímetro medido sobre o contorno de pixels (`cv2.arcLength`) é inflado em cerca de 5 % (círculo sintético: compacidade 1,113 em vez de 1,0). Medidas calculadas sobre a máscara bruta carregam esse viés; por isso as medidas de fidelidade são calculadas após a suavização.
 
@@ -170,7 +170,7 @@ Dice, Jaccard, sensibilidade e especificidade contra as máscaras ISIC, nas 100 
 
 ## 5. Experimentos e resultados
 
-### 5.1. Com × sem pós-processamento
+### 5.1. Com x sem pós-processamento
 
 ![Comparação](resultados_posprocessamento/comparacao_pos_processamento.png)
 
@@ -187,7 +187,7 @@ O refinamento melhora 51 imagens e piora 13. A suavização não altera as métr
 | Assimetria média | 0,53 | 0,69 | 0,70 |
 | Compacidade | 0,33 | 0,26 | **0,75** |
 | Solidez | 0,53 | 0,44 | **0,69** |
-| Convexidade | 0,01 | −0,04 | **0,62** |
+| Convexidade | 0,01 | -0,04 | **0,62** |
 | Energia de alta frequência | 0,47 | 0,39 | **0,61** |
 
 ρ = correlação de Spearman entre a medida na predição e na referência (`resultados_posprocessamento/comparacao_medidas.csv`). O refinamento da máscara melhora a assimetria, mas **só a suavização torna as medidas de borda confiáveis**: sem ela, o ruído da borda de pixels domina a medida.
@@ -217,7 +217,7 @@ A **seleção de região** responde pela maior parte do ganho (+0,024). Abertura
 
 - Com abertura e fechamento do mesmo tamanho, o Dice varia menos de 0,005 entre 3 e 25 px (0,0020 para a elipse).
 - Aberturas a partir de 41 px prejudicam, mais com `rect` (Dice 0,805 em 61 px) e `cross` (0,813) do que com `ellipse` (0,819), pois erodem lesões pequenas e finas.
-- A melhor combinação testada de abertura × fechamento é **fechamento de 61 px sem abertura (Dice 0,835, +0,013)**, que une fragmentos da própria lesão. Esse tamanho (≈ 6 % do lado da imagem) pode preencher concavidades reais da borda, então a configuração conservadora de 9 × 9 foi mantida (seção 8).
+- A melhor combinação testada de abertura x fechamento é **fechamento de 61 px sem abertura (Dice 0,835, +0,013)**, que une fragmentos da própria lesão. Esse tamanho (~ 6 % do lado da imagem) pode preencher concavidades reais da borda, então a configuração conservadora de 9 x 9 foi mantida (seção 8).
 
 ### 5.4. Suavização do contorno
 
@@ -228,19 +228,19 @@ Parâmetros em ordem crescente de alisamento (`suavizacao_resumo.csv`):
 | Técnica | Parâmetro | Dice | Δ área (%) | Compacidade média | ρ compacidade |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Sem suavização | | 0,8243 | 0 | 2,50 | |
-| Gaussiano | σ = 4 | 0,8244 | −0,5 | 1,77 | 0,65 |
-| Gaussiano | σ = 8 | 0,8221 | −1,6 | 1,55 | 0,74 |
-| Gaussiano | σ = 16 | 0,8088 | −5,5 | 1,34 | 0,78 |
-| Gaussiano | σ = 32 | 0,7559 | **−17,3** | 1,21 | 0,78 |
-| Fourier | K = 15 | 0,8248 | −0,2 | 1,74 | 0,70 |
-| Fourier | K = 8 | 0,8243 | −0,4 | 1,53 | 0,75 |
-| Fourier | K = 5 | 0,8203 | −1,2 | 1,38 | 0,78 |
-| Fourier | K = 3 | 0,8129 | −2,0 | 1,24 | 0,79 |
-| Douglas-Peucker | ε = 5 | 0,8239 | −0,4 | 2,20 | 0,48 |
-| Mediana | 31 | 0,8247 | −0,3 | 2,16 | 0,68 |
+| Gaussiano | σ = 4 | 0,8244 | -0,5 | 1,77 | 0,65 |
+| Gaussiano | σ = 8 | 0,8221 | -1,6 | 1,55 | 0,74 |
+| Gaussiano | σ = 16 | 0,8088 | -5,5 | 1,34 | 0,78 |
+| Gaussiano | σ = 32 | 0,7559 | **-17,3** | 1,21 | 0,78 |
+| Fourier | K = 15 | 0,8248 | -0,2 | 1,74 | 0,70 |
+| Fourier | K = 8 | 0,8243 | -0,4 | 1,53 | 0,75 |
+| Fourier | K = 5 | 0,8203 | -1,2 | 1,38 | 0,78 |
+| Fourier | K = 3 | 0,8129 | -2,0 | 1,24 | 0,79 |
+| Douglas-Peucker | ε = 5 | 0,8239 | -0,4 | 2,20 | 0,48 |
+| Mediana | 31 | 0,8247 | -0,3 | 2,16 | 0,68 |
 
 - O filtro **gaussiano encolhe a lesão**: ele atenua todos os harmônicos, inclusive o fundamental que define o tamanho da curva. Com σ = 32 a área cai 17 % e o Dice cai para 0,756.
-- Os **descritores de Fourier** com corte abrupto preservam os harmônicos baixos (e portanto a área) e alcançam compacidade e fidelidade equivalentes ao gaussiano com muito menos encolhimento (K = 8: −0,4 % contra −1,6 % para σ = 8). O custo de um corte abrupto é o efeito de Gibbs (oscilações junto a cantos da forma).
+- Os **descritores de Fourier** com corte abrupto preservam os harmônicos baixos (e portanto a área) e alcançam compacidade e fidelidade equivalentes ao gaussiano com muito menos encolhimento (K = 8: -0,4 % contra -1,6 % para σ = 8). O custo de um corte abrupto é o efeito de Gibbs (oscilações junto a cantos da forma).
 - **Douglas-Peucker** e **mediana** preservam bem a área, mas reduzem pouco a irregularidade e dão correlações menores (ρ da compacidade 0,48 e 0,68).
 - Todas as técnicas mantêm o Dice até o limiar em que a área começa a encolher; as medidas de borda melhoram progressivamente com o alisamento, então a escolha é um compromisso entre fidelidade da medida e preservação da forma.
 
@@ -250,24 +250,24 @@ Parâmetros em ordem crescente de alisamento (`suavizacao_resumo.csv`):
 | --- | ---: | ---: | ---: | ---: |
 | Sem seleção | 0,7980 | 29 | 8 | 2 |
 | Maior | 0,8057 | 49 | 15 | 4 |
-| **Central (área ≥ 10 % da maior)** | **0,8243** | 51 | 13 | 2 |
-| Central (área ≥ 30 %) | 0,8148 | 50 | 14 | 3 |
+| **Central (área >= 10 % da maior)** | **0,8243** | 51 | 13 | 2 |
+| Central (área >= 30 %) | 0,8148 | 50 | 14 | 3 |
 | Central evitando componentes na borda | 0,7377 | 43 | 21 | 17 |
 
-**Hipótese descartada:** a análise dos piores casos mostrou que o critério central às vezes escolhe um componente de fundo que contorna a lesão (o preenchimento de buracos então engole a lesão). Preferir componentes que não tocam a borda corrige esses casos (`ISIC_0019794`: Dice 0,00 → 0,85), mas 13 % das lesões de referência tocam a borda, e o Dice médio cai de 0,824 para 0,738. A regra não foi adotada (opção `avoid_border` mantida no código).
+**Hipótese descartada:** a análise dos piores casos mostrou que o critério central às vezes escolhe um componente de fundo que contorna a lesão (o preenchimento de buracos então engole a lesão). Preferir componentes que não tocam a borda corrige esses casos (`ISIC_0019794`: Dice 0,00 -> 0,85), mas 13 % das lesões de referência tocam a borda, e o Dice médio cai de 0,824 para 0,738. A regra não foi adotada (opção `avoid_border` mantida no código).
 
 ## 6. Configuração selecionada
 
 | Etapa | Parâmetro | Valor |
 | --- | --- | --- |
-| Morfologia | Elemento estruturante | elipse 9 × 9 |
-| | Ordem | abertura → fechamento |
+| Morfologia | Elemento estruturante | elipse 9 x 9 |
+| | Ordem | abertura -> fechamento |
 | Região | Preenchimento de buracos | sim |
-| | Critério | central, área ≥ 10 % da maior |
+| | Critério | central, área >= 10 % da maior |
 | Contorno | Reamostragem | 512 pontos |
 | | Suavização | descritores de Fourier, K = 8 |
 
-**Resultado:** Dice 0,794 → 0,824; Jaccard 0,708 → 0,751 (validação, 100 imagens).
+**Resultado:** Dice 0,794 -> 0,824; Jaccard 0,708 -> 0,751 (validação, 100 imagens).
 
 ## 7. Análise de falhas
 
@@ -297,17 +297,17 @@ Nas referências, a suavização com K = 8 reduz em média **72,6 %** a energia 
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `state_machine.py` | Motor genérico de máquina de estados finita (reutilizável por outras etapas) |
+| `state_machine.py` | Motor genérico de máquina de estados finita |
 | `preprocessing.py` | `Sample` (contexto do pipeline), `ElementShape` e o pré-processamento da Parte 1 (padronização e remoção de pelos) |
 | `segmentation.py` | Segmentação da Parte 2 (canais, suavização, vinheta, Otsu e crescimento de regiões) e `SegmentationConfig` |
 | `postprocessing.py` | Parte 3: etapas de refinamento, suavizadores, medidas, `SELECTED_CONFIG` e `full_workflow` |
 | `evaluation.py` | `SegmentationMetrics` (Dice, Jaccard e demais) e `overlay_contours` |
-| `dataset.py` | Fontes dos ZIPs (Drive ou pasta local), pares imagem/referência, validação e cache das imagens processadas |
-| `experiment.py` | Ciclo de vida dos experimentos (`Experiment`, máquina de estados), `SampleSet` e avaliação em lote; usado pelas Partes 2 e 3 |
+| `dataset.py` | ZIPs (Drive ou pasta local), pares imagem/referência, validação e cache das imagens processadas |
+| `experiment.py` | Ciclo de vida dos experimentos (`Experiment`), `SampleSet` e avaliação em lote |
 | `tests.py` | Testes de todos os módulos |
 | `03_posprocessamento.ipynb` | Passo a passo, experimentos (exclusivos da Parte 3) e resultados |
 | `resultados_posprocessamento/` | CSVs e figuras dos experimentos |
-| `requirements.txt`, `requirements-dev.txt` | Dependências (a segunda inclui o `radon`, que mede a complexidade ciclomática, e o `ruff`, usado para formatar o código com `ruff format --line-length 120`) |
+| `requirements.txt`, `requirements-dev.txt` | Dependências (a segunda inclui `radon` e `ruff`) |
 
 ## 10. Para a Parte 4
 
@@ -334,15 +334,9 @@ stateDiagram-v2
     e2 --> [*]
 ```
 
-**O que já existe:** os estados e as configurações das três etapas; as métricas (`SegmentationMetrics`, com o Jaccard com limiar oficial da ISIC); a validação e o cache do dataset (`dataset.py`); a infraestrutura de experimentos (`experiment.py`: ciclo de vida `PREPARAR → EXECUTAR → AGREGAR → SALVAR → PLOTAR`, `SampleSet` e `evaluate_candidates`, que avalia várias máquinas sobre as mesmas amostras), com exemplos de uso nos notebooks 02 e 03.
-
-**O que falta (trabalho da Parte 4):** a execução em lote com combinações de técnicas, as estatísticas descritivas, os gráficos e tabelas comparativas e a análise global das falhas.
-
-**Atenção:** as classes do pós-processamento (`Stage`, `Smoother`, `Measure`...) estão em `postprocessing.py`, mas os experimentos e a análise de falhas da Parte 3 moram no notebook 03; use a estrutura dele (subclasses de `Experiment`) como modelo.
-
 ## 11. Referências
 
-- Material de aula — PGC111 Processamento Digital de Imagens, FACOM/UFU.
+- Material de aula - PGC111 Processamento Digital de Imagens, FACOM/UFU.
 - Gonzalez, R. C.; Woods, R. E. *Digital Image Processing*, 4ª ed., cap. 9 (morfologia) e cap. 11 (descritores de fronteira e de Fourier).
 - Douglas, D.; Peucker, T. Algorithms for the reduction of the number of points required to represent a digitized line. *Cartographica*, 1973.
-- ISIC 2018 Challenge — Task 1: Lesion Segmentation.
+- ISIC 2018 Challenge - Task 1: Lesion Segmentation.

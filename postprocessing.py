@@ -5,7 +5,7 @@ não há laços sobre pixels nem sobre pontos do contorno.
 
 O fluxo é uma máquina de estados (`state_machine.py`) sobre o mesmo contexto das Partes 1 e 2 (`Sample`):
 
-    refinamento (abertura, fechamento, buracos, região) → suavização do contorno → medidas
+    refinamento (abertura, fechamento, buracos, região) -> suavização do contorno -> medidas
 
     sample = Sample(image=..., reference=..., mask=mascara_do_otsu)
     for step in SELECTED_CONFIG.workflow().steps(sample):
@@ -125,7 +125,7 @@ def rasterize(contour: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
 # ----------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Asymmetry:
-    """1 − IoU entre a lesão e seus espelhos (0 = simétrica, 1 = totalmente assimétrica)."""
+    """1 - IoU entre a lesão e seus espelhos (0 = simétrica, 1 = totalmente assimétrica)."""
 
     major_axis: float
     minor_axis: float
@@ -491,7 +491,7 @@ class SelectedConfig:
         return refinement(list(self.refinement_stages))
 
     def workflow(self) -> StateMachine[Sample]:
-        """refinamento → suavização do contorno → medidas."""
+        """refinamento -> suavização do contorno -> medidas."""
         return StateMachine.linear([self.refinement(), self.smoother, Measure()], name="Pós-processamento")
 
 
@@ -504,7 +504,7 @@ SELECTED_CONFIG = SelectedConfig(
 def full_workflow(
     segmentation: SegmentationConfig = SELECTED_SEGMENTATION, config: SelectedConfig = SELECTED_CONFIG
 ) -> StateMachine[Sample]:
-    """Pipeline completo: pré-processamento → segmentação → pós-processamento, numa só máquina.
+    """Pipeline completo: pré-processamento -> segmentação -> pós-processamento, numa só máquina.
 
     Parte da imagem original (e da referência, se houver) e termina com as medidas da lesão. É a base
     para a integração da Parte 4, que acrescenta a execução em lote, as estatísticas e os gráficos.

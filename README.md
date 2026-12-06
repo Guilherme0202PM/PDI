@@ -1,4 +1,4 @@
-# Segmentação de lesões de pele — Parte 1: Aquisição e pré-processamento
+# Segmentação de lesões de pele - Parte 1: Aquisição e pré-processamento
 
 Projeto acadêmico de Processamento Digital de Imagens (PDI) voltado à segmentação de lesões cutâneas em imagens dermatoscópicas, utilizando exclusivamente técnicas clássicas de processamento de imagens, sem redes neurais ou modelos pré-treinados.
 
@@ -40,7 +40,7 @@ O escopo desta etapa não inclui diagnóstico clínico, classificação de lesõ
 
 ## 2. Base de dados
 
-Foi selecionada a base **ISIC 2018 Challenge — Task 1: Lesion Segmentation**, por disponibilizar imagens dermatoscópicas e máscaras de referência da região das lesões.
+Foi selecionada a base **ISIC 2018 Challenge - Task 1: Lesion Segmentation**, por disponibilizar imagens dermatoscópicas e máscaras de referência da região das lesões.
 
 - [Descrição oficial da Task 1](https://challenge.isic-archive.com/landing/2018/45/)
 - [Página oficial de downloads](https://challenge.isic-archive.com/data/#2018)
@@ -144,7 +144,7 @@ A máscara de referência da lesão é mantida separada desse fluxo. Ela não é
 
 ### 4.2. Padronização da resolução
 
-A inspeção inicial revelou grande diversidade de resoluções, incluindo imagens de 640 × 480, 2048 × 1536, 3072 × 2304 e 6708 × 4439 pixels. Um elemento estruturante fixo representa proporções diferentes em imagens de tamanhos distintos.
+A inspeção inicial revelou grande diversidade de resoluções, incluindo imagens de 640 x 480, 2048 x 1536, 3072 x 2304 e 6708 x 4439 pixels. Um elemento estruturante fixo representa proporções diferentes em imagens de tamanhos distintos.
 
 Para os experimentos, o maior lado foi padronizado para **1024 pixels**, preservando a proporção original:
 
@@ -158,13 +158,13 @@ $$H' = \operatorname{round}(sH), \qquad W' = \operatorname{round}(sW)$$
 | Ampliação de imagens | `cv2.INTER_LINEAR` |
 | Redimensionamento de máscaras, quando fornecidas à função | `cv2.INTER_NEAREST` |
 
-O vizinho mais próximo evita a introdução de valores intermediários nas máscaras binárias. A função `padronizar_imagem()` permite aplicar as mesmas dimensões à imagem e à respectiva máscara.
+O vizinho mais próximo evita a introdução de valores intermediários nas máscaras binárias. A função `standardize_image()` (`preprocessing.py`) aplica as mesmas dimensões à imagem; para a máscara, o `Standardize` usa o vizinho mais próximo.
 
 Essa escolha uniformiza a escala computacional, mas não garante a mesma escala física dos pelos. A resolução de 1024 pixels foi mantida fixa nos experimentos; não foi realizada uma comparação quantitativa entre resoluções alternativas.
 
 ### 4.3. Conversão para escala de cinza
 
-A conversão BGR → escala de cinza simplifica a detecção de estruturas escuras por intensidade. O processamento de detecção ocorre nessa representação, enquanto o inpainting é aplicado à imagem colorida, preservando a possibilidade de segmentação posterior baseada em cor.
+A conversão BGR -> escala de cinza simplifica a detecção de estruturas escuras por intensidade. O processamento de detecção ocorre nessa representação, enquanto o inpainting é aplicado à imagem colorida, preservando a possibilidade de segmentação posterior baseada em cor.
 
 ### 4.4. Fechamento morfológico
 
@@ -188,7 +188,7 @@ A resposta do Black Hat é convertida em uma máscara binária por um limiar $T$
 
 $$M(x,y) = \begin{cases}255, & BH(x,y)>T \\ 0, & BH(x,y)\leq T\end{cases}$$
 
-A máscara é dilatada uma vez com um elemento estruturante de 3 × 3 pixels, para ampliar a cobertura das estruturas identificadas. A dilatação também pode incluir pixels vizinhos que não pertencem aos pelos, o que afeta a precisão medida pixel a pixel.
+A máscara é dilatada uma vez com um elemento estruturante de 3 x 3 pixels, para ampliar a cobertura das estruturas identificadas. A dilatação também pode incluir pixels vizinhos que não pertencem aos pelos, o que afeta a precisão medida pixel a pixel.
 
 ### 4.7. Inpainting
 
@@ -261,22 +261,22 @@ Os resultados desta seção foram transcritos das saídas executadas do notebook
 
 | Experimento | Desenho | Avaliações registradas |
 | --- | --- | ---: |
-| E01 — Reconstrução inicial | 1 imagem, 10 pelos, 3 configurações | 3 |
-| E02 — Comparação piloto | 4 imagens × 3 quantidades × 3 configurações | 36 |
-| E03 — Sensibilidade | 4 casos com 15 pelos × 22 variações unifatoriais | 88 |
-| Otimização por busca em grade | 12 casos do piloto × 24 configurações | 288 |
-| E04 — Confirmação ampliada | 8 novas imagens × 3 quantidades × 2 sementes × 5 configurações | 240 |
-| E05 — Preservação sem pelos inseridos | 8 imagens × 4 configurações de remoção | 32 |
-| E06 — Pelos naturais | 8 imagens, comparação visual de duas versões | Qualitativo |
-| E07 — Análise de falhas | 6 imagens com outras interferências e inspeção dos piores casos de E04 | Qualitativo e reanálise quantitativa |
+| E01 - Reconstrução inicial | 1 imagem, 10 pelos, 3 configurações | 3 |
+| E02 - Comparação piloto | 4 imagens x 3 quantidades x 3 configurações | 36 |
+| E03 - Sensibilidade | 4 casos com 15 pelos x 22 variações unifatoriais | 88 |
+| Otimização por busca em grade | 12 casos do piloto x 24 configurações | 288 |
+| E04 - Confirmação ampliada | 8 novas imagens x 3 quantidades x 2 sementes x 5 configurações | 240 |
+| E05 - Preservação sem pelos inseridos | 8 imagens x 4 configurações de remoção | 32 |
+| E06 - Pelos naturais | 8 imagens, comparação visual de duas versões | Qualitativo |
+| E07 - Análise de falhas | 6 imagens com outras interferências e inspeção dos piores casos de E04 | Qualitativo e reanálise quantitativa |
 
 As avaliações do piloto, da sensibilidade e da otimização reutilizam imagens e, em alguns casos, configurações. As 240 avaliações de E04 correspondem a 48 cenários sintéticos construídos sobre oito imagens distintas, e não a 240 imagens independentes.
 
-### 6.2. E01 — Inserção e remoção de pelos sintéticos
+### 6.2. E01 - Inserção e remoção de pelos sintéticos
 
 **Objetivo:** verificar o funcionamento do procedimento completo e demonstrar a possibilidade de comparar a reconstrução com uma referência conhecida.
 
-Foi utilizada a primeira imagem da amostra piloto, com 10 pelos sintéticos e semente 42. As três configurações avaliadas foram: ausência de remoção, Telea e Navier-Stokes, ambos com kernel retangular de 17 × 17, limiar 10 e raio 3.
+Foi utilizada a primeira imagem da amostra piloto, com 10 pelos sintéticos e semente 42. As três configurações avaliadas foram: ausência de remoção, Telea e Navier-Stokes, ambos com kernel retangular de 17 x 17, limiar 10 e raio 3.
 
 | Método | PSNR (dB) | SSIM | MAE nos pelos | MAE fora dos pelos |
 | --- | ---: | ---: | ---: | ---: |
@@ -288,7 +288,7 @@ A máscara de detecção obteve Dice de 0,1739, Jaccard de 0,0953, precisão de 
 
 **Análise:** ambos os métodos reduziram o erro na região ocupada pelos pelos, porém o SSIM ficou abaixo do cenário sem tratamento. A detecção inicial era excessivamente abrangente, comprometendo a preservação das estruturas originais.
 
-### 6.3. E02 — Comparação quantitativa piloto
+### 6.3. E02 - Comparação quantitativa piloto
 
 **Objetivo:** avaliar o comportamento inicial dos métodos em diferentes imagens e níveis de interferência.
 
@@ -312,11 +312,11 @@ Parte dessa diferença pode decorrer de pelos naturais preexistentes e da dilata
 
 Esse resultado motivou a análise de sensibilidade e a otimização dos parâmetros, com prioridade para a preservação estrutural.
 
-### 6.4. E03 — Análise de sensibilidade
+### 6.4. E03 - Análise de sensibilidade
 
 **Objetivo:** determinar a influência dos parâmetros sobre a detecção e a reconstrução, variando um fator por vez e mantendo os demais na configuração inicial.
 
-A configuração de referência foi kernel retangular 17 × 17, limiar 10, raio 3 e Telea. Foram utilizados os quatro casos piloto contendo 15 pelos. As 22 variações, incluindo repetições da configuração de referência, produziram 88 avaliações.
+A configuração de referência foi kernel retangular 17 x 17, limiar 10, raio 3 e Telea. Foram utilizados os quatro casos piloto contendo 15 pelos. As 22 variações, incluindo repetições da configuração de referência, produziram 88 avaliações.
 
 | Parâmetro | Valores testados |
 | --- | --- |
@@ -337,7 +337,7 @@ A configuração de referência foi kernel retangular 17 × 17, limiar 10, raio 
 | 21 | 28,8709 | 0,8415 | 1,0000 | 7,8363 | 4,0929 |
 | 25 | 28,0617 | 0,8300 | 1,0000 | 8,5170 | 4,7423 |
 
-O kernel 5 × 5 apresentou menor cobertura dos pelos; o kernel 9 × 9 apresentou o maior PSNR nesta variação. Kernels maiores aumentaram o erro fora dos pelos, indicando maior alteração de estruturas da imagem.
+O kernel 5 x 5 apresentou menor cobertura dos pelos; o kernel 9 x 9 apresentou o maior PSNR nesta variação. Kernels maiores aumentaram o erro fora dos pelos, indicando maior alteração de estruturas da imagem.
 
 #### Influência do limiar
 
@@ -393,7 +393,7 @@ A análise unifatorial evidencia tendências locais, não garante que os melhore
 | Formato | Retangular, cruz |
 | Método | Navier-Stokes |
 
-Foram geradas 24 combinações (2 × 3 × 2 × 2 × 1), aplicadas aos 12 casos do piloto, totalizando 288 avaliações. Navier-Stokes foi mantido fixo devido ao desempenho médio anterior; Telea foi comparado novamente na etapa de confirmação.
+Foram geradas 24 combinações (2 x 3 x 2 x 2 x 1), aplicadas aos 12 casos do piloto, totalizando 288 avaliações. Navier-Stokes foi mantido fixo devido ao desempenho médio anterior; Telea foi comparado novamente na etapa de confirmação.
 
 O ranking foi ordenado por SSIM decrescente, MAE fora dos pelos crescente e MAE na região dos pelos crescente. Esse critério prioriza a preservação estrutural; não representa uma prova de ótimo global.
 
@@ -422,7 +422,7 @@ Comparando Navier-Stokes inicial e otimizado nos mesmos 12 cenários do piloto:
 
 A melhoria no piloto motivou a confirmação em imagens distintas daquelas usadas para selecionar os parâmetros.
 
-### 6.6. E04 — Confirmação ampliada da configuração otimizada
+### 6.6. E04 - Confirmação ampliada da configuração otimizada
 
 **Objetivo:** verificar se a melhoria se mantém em novas imagens e comparar Telea e Navier-Stokes sob os mesmos parâmetros de detecção e raio.
 
@@ -440,7 +440,7 @@ Para cada uma foram gerados cenários de 5, 15 e 30 pelos com as sementes 123 e 
 
 | Configuração | Kernel | Limiar | Raio | Formato | Método |
 | --- | ---: | ---: | ---: | --- | --- |
-| Sem tratamento | — | — | — | — | — |
+| Sem tratamento | - | - | - | - | - |
 | Telea inicial | 17 | 10 | 3 | Retangular | Telea |
 | Navier-Stokes inicial | 17 | 10 | 3 | Retangular | Navier-Stokes |
 | Telea otimizado | 9 | 40 | 1 | Retangular | Telea |
@@ -476,7 +476,7 @@ Para Navier-Stokes otimizado, o desvio-padrão entre as oito imagens foi de 7,64
 
 As métricas de detecção de Telea e Navier-Stokes são iguais quando os parâmetros de detecção são iguais, pois a máscara é construída antes do inpainting. A diferença de PSNR e SSIM entre as versões otimizadas é pequena; não foram realizados testes de significância estatística.
 
-### 6.7. E05 — Preservação de imagens sem pelos inseridos
+### 6.7. E05 - Preservação de imagens sem pelos inseridos
 
 **Objetivo:** verificar se o algoritmo modifica desnecessariamente imagens que aparentemente não precisam de remoção de pelos.
 
@@ -491,7 +491,7 @@ As mesmas oito imagens de referência foram processadas sem inserção artificia
 
 **Análise:** a versão otimizada do Navier-Stokes reduziu a proporção média de pixels alterados de 22,8483% para 0,2531%, mantendo SSIM de 0,9982. Isso evidencia maior preservação da entrada na amostra selecionada. Como a classificação das imagens foi visual, não há garantia de ausência absoluta de pelos naturais.
 
-### 6.8. E06 — Avaliação qualitativa sobre pelos reais
+### 6.8. E06 - Avaliação qualitativa sobre pelos reais
 
 **Objetivo:** verificar a aplicabilidade do método em imagens com interferências naturais, além das simulações.
 
@@ -505,7 +505,7 @@ A inspeção mostra que a máscara otimizada tende a concentrar a detecção em 
 
 Essa avaliação é qualitativa porque não existem, nos arquivos utilizados, máscaras anotadas dos pelos naturais ou imagens equivalentes livres deles. Não é possível atribuir uma taxa quantitativa de remoção de pelos reais com base nos resultados sintéticos.
 
-### 6.9. E07 — Análise de falhas e interferências
+### 6.9. E07 - Análise de falhas e interferências
 
 **Objetivo:** identificar condições nas quais o algoritmo apresenta limitações e relacioná-las às propriedades das operações empregadas.
 
@@ -543,9 +543,9 @@ Com base na análise de sensibilidade, na busca em grade e na confirmação ampl
 | --- | --- | --- |
 | Maior dimensão da imagem | 1024 px | 1024 px |
 | Formato do elemento estruturante | Retangular | Retangular |
-| Tamanho do elemento estruturante | 17 × 17 | 9 × 9 |
+| Tamanho do elemento estruturante | 17 x 17 | 9 x 9 |
 | Limiar de detecção | 10 | 40 |
-| Dilatação | 3 × 3, 1 iteração | 3 × 3, 1 iteração |
+| Dilatação | 3 x 3, 1 iteração | 3 x 3, 1 iteração |
 | Inpainting | Telea | Navier-Stokes |
 | Raio | 3 | 1 |
 
@@ -641,7 +641,7 @@ Foi implementado um pipeline clássico de pré-processamento de imagens dermatos
 
 A comparação piloto identificou um compromisso importante: a detecção excessiva de pelos pode melhorar a reconstrução das regiões cobertas e, simultaneamente, comprometer a preservação estrutural da imagem. A análise de sensibilidade e a busca em grade permitiram selecionar uma configuração mais seletiva, posteriormente avaliada em novas imagens.
 
-Na confirmação ampliada, a configuração com Navier-Stokes, kernel retangular 9 × 9, limiar 40 e raio 1 atingiu PSNR médio de **40,6794 dB**, SSIM de **0,9852**, Dice dos pelos sintéticos de **0,7039** e recall de **95,13%**. Também reduziu o erro fora dos pelos em aproximadamente **87,66%** em relação à versão inicial do mesmo método.
+Na confirmação ampliada, a configuração com Navier-Stokes, kernel retangular 9 x 9, limiar 40 e raio 1 atingiu PSNR médio de **40,6794 dB**, SSIM de **0,9852**, Dice dos pelos sintéticos de **0,7039** e recall de **95,13%**. Também reduziu o erro fora dos pelos em aproximadamente **87,66%** em relação à versão inicial do mesmo método.
 
 O resultado mais relevante é o melhor equilíbrio observado entre remoção da interferência e preservação da imagem, e não a remoção indiscriminada de todos os pelos. A avaliação sobre imagens reais evidenciou limitações relacionadas a baixo contraste, sobreposição de estruturas e artefatos semelhantes a pelos.
 
@@ -651,7 +651,7 @@ A etapa de desenvolvimento e experimentação individual está concluída. A con
 
 1. CODELLA, N. et al. *Skin Lesion Analysis Toward Melanoma Detection 2018: A Challenge Hosted by the International Skin Imaging Collaboration (ISIC).* arXiv:1902.03368. Disponível em: <https://arxiv.org/abs/1902.03368>.
 2. TSCHANDL, P.; ROSENDAHL, C.; KITTLER, H. *The HAM10000 dataset, a large collection of multi-source dermatoscopic images of common pigmented skin lesions.* Scientific Data, v. 5, 180161, 2018. <https://doi.org/10.1038/sdata.2018.161>.
-3. ISIC. *2018 Challenge — Task 1: Lesion Segmentation.* <https://challenge.isic-archive.com/landing/2018/45/>.
+3. ISIC. *2018 Challenge - Task 1: Lesion Segmentation.* <https://challenge.isic-archive.com/landing/2018/45/>.
 4. ISIC. *Challenge Datasets.* <https://challenge.isic-archive.com/data/>.
 5. OpenCV. *Morphological Transformations.* <https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html>.
 6. OpenCV. *Inpainting.* <https://docs.opencv.org/4.x/d7/d8b/group__photo__inpaint.html>.
@@ -659,4 +659,4 @@ A etapa de desenvolvimento e experimentação individual está concluída. A con
 
 ---
 
-Documentação da Parte 1 — Aquisição e pré-processamento das imagens. Projeto acadêmico de Processamento Digital de Imagens.
+Documentação da Parte 1 - Aquisição e pré-processamento das imagens. Projeto acadêmico de Processamento Digital de Imagens.

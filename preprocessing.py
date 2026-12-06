@@ -1,7 +1,7 @@
 """Parte 1: contexto do pipeline (`Sample`) e pré-processamento (padronização e remoção de pelos).
 
 Cada etapa é um estado da máquina de `state_machine.py` e devolve uma nova `Sample`; o pipeline completo
-(pré-processamento → segmentação → pós-processamento) usa sempre esse mesmo contexto.
+(pré-processamento -> segmentação -> pós-processamento) usa sempre esse mesmo contexto.
 
     sample = preprocess("ISIC_0012255.jpg", "ISIC_0012255_segmentation.png")
     sample.image            # imagem sem pelos, na resolução padrão
