@@ -1,3 +1,5 @@
+"""Parte 4: leitura e padronização dos CSVs de sensibilidade das Partes 1 a 3 numa única tabela."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence

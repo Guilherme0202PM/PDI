@@ -1,3 +1,5 @@
+"""Parte 4: características por imagem (contraste, área, borda, pelos, vinheta), categorias de falha e correlações."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

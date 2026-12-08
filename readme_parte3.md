@@ -287,8 +287,8 @@ Nas referências, a suavização com K = 8 reduz em média **72,6 %** a energia 
 
 ## 8. Limitações
 
-- **Os parâmetros foram escolhidos e avaliados nas mesmas 100 imagens de validação**, as mesmas em que a Parte 2 escolheu o Otsu. Os ganhos reportados são otimistas. A escolha do critério `central` e de K = 8 deve ser confirmada em um conjunto separado (treino ou teste), com a configuração congelada.
-- O fechamento de 61 px sozinho teve o melhor Dice entre as combinações testadas (+0,013), mas não foi adotado por risco de distorcer a borda; a decisão não foi testada com as medidas geométricas.
+- **Os parâmetros foram escolhidos e avaliados nas mesmas 100 imagens de validação**, as mesmas em que a Parte 2 escolheu o Otsu. Os ganhos reportados são otimistas. A confirmação em conjunto separado foi feita na Parte 4: com a configuração congelada, o pipeline completo tem Dice 0,818 nas 1.000 imagens de teste, contra 0,824 na validação ([Parte 4, seção 5](readme_parte4.md#5-resultados-do-pipeline-integrado)).
+- O fechamento de 61 px sozinho teve o melhor Dice entre as combinações testadas (+0,013), mas não foi adotado por risco de distorcer a borda; a decisão não foi testada com as medidas geométricas. Ele também não foi adotado depois do teste, para não usar o teste como conjunto de ajuste ([Parte 4, seção 9](readme_parte4.md#9-limitações-e-próximos-passos)).
 - As correlações de Spearman usam 100 imagens, e incluem imagens em que a segmentação falhou; nessas, a medida da forma não tem significado clínico.
 - As medidas são avaliadas só contra a referência da ISIC, não contra um rótulo clínico de assimetria ou de irregularidade.
 - O critério `central` supõe lesões aproximadamente centradas, o que vale para a ISIC 2018 mas não para imagens arbitrárias.

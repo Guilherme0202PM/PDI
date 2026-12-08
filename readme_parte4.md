@@ -12,6 +12,7 @@
 - [8. Análise global de falhas](#8-análise-global-de-falhas)
 - [9. Limitações e próximos passos](#9-limitações-e-próximos-passos)
 - [10. Arquivos gerados](#10-arquivos-gerados)
+- [11. Referências](#11-referências)
 
 ## 1. Objetivos
 
@@ -38,7 +39,7 @@ Coloque em `dados/` os ZIPs (ou as pastas extraídas) de validação e teste da 
 | `python integration.py` | relê os CSVs salvos e só refaz as figuras | ~30 s |
 | `python integration.py --only ablation --rerun` | um único experimento | ~6 min |
 | `python pipeline.py --subset teste --save-masks` | só o pipeline, gravando as máscaras em `dados/pipeline_masks/` | ~3 min |
-| `python tests_integration.py` | 34 testes da Parte 4 (`python tests.py` roda os 90 das Partes 1 a 3) | ~10 s |
+| `python tests_integration.py` | 39 testes da Parte 4 (`python tests.py` roda os 90 das Partes 1 a 3) | ~10 s |
 
 O notebook `04_integration_evaluation.ipynb` chama as mesmas funções, mostra tabelas e figuras e gera as animações. Com `RERUN = False` ele reaproveita os resultados já salvos. Toda execução grava `integration_results/environment.json` (versões do Python e dos pacotes, semente e argumentos).
 
@@ -206,10 +207,10 @@ Os 8 piores casos são todos "região errada" com o mesmo mecanismo: a pele é m
 
 ## 9. Limitações e próximos passos
 
-- A análise de contribuição usa a validação (as mesmas imagens das escolhas) e o tamanho padronizado; o desempenho final usa o teste no tamanho original.
-- Polaridade fixa do Otsu: causa as falhas de "região errada". Próximo passo: escolher o lado do limiar por imagem (por exemplo, o que menos toca a borda).
-- A seleção da região supõe a lesão perto do centro e as lesões que tocam a borda perdem a parte junto à moldura.
-- A abertura pode ser retirada sem perda mensurável; o fechamento maior (61 px) merece uma avaliação no teste.
+- **A análise de contribuição usa a validação** (as mesmas imagens das escolhas) e o tamanho padronizado. Isso é aceitável porque ela compara configurações entre si, pareadas nas mesmas imagens, e não estima o desempenho: o viés de otimização é o mesmo para todas as configurações e se cancela na diferença. A estimativa de desempenho vem do teste, que não participou de nenhuma escolha, e a diferença validação -> teste (0,006 de Dice, dentro do IC) indica que esse viés é pequeno.
+- **Polaridade fixa do Otsu:** causa as falhas de "região errada". Próximo passo: escolher o lado do limiar por imagem (por exemplo, o que menos toca a borda).
+- **A seleção da região supõe a lesão perto do centro**, e as lesões que tocam a borda perdem a parte junto à moldura.
+- **Abertura e fechamento de 61 px não foram alterados de propósito.** A remoção da abertura muda o Dice em menos de 0,001 (p de Holm = 0,055) e o fechamento de 61 px ganha 0,011 na validação, só no Dice; o fechamento grande também une a lesão a manchas vizinhas e altera a borda que a Parte 3 mede. Trocar a configuração depois de ver o resultado no teste transformaria o teste em mais um conjunto de ajuste e invalidaria a estimativa sem viés. Ficam como hipóteses para um novo ciclo, a decidir em validação cruzada no treino e só então confirmar num conjunto separado.
 
 ## 10. Arquivos gerados
 
@@ -222,3 +223,18 @@ Os 8 piores casos são todos "região errada" com o mesmo mecanismo: a pele é m
 | `integration_results/examples/` | `good_detections.png` (melhor imagem por condição difícil) e as trilhas etapa a etapa dos exemplos escolhidos pelos dados e da pior imagem do teste |
 | `integration_results/animations/` | `pipeline_steps` (melhor exemplo da validação), `pipeline_steps_hair` (imagem típica, com pelos), `pipeline_steps_low_contrast` (teste, baixo contraste), `pipeline_steps_grid` (quatro condições difíceis do teste ao mesmo tempo, cada uma com o seu medidor de Dice) e `contributions_otsu`, cada um em MP4 e em GIF leve (`video_to_gif`) |
 | `integration_results/environment.json` | ambiente e argumentos da última execução |
+
+## 11. Referências
+
+1. CODELLA, N. et al. *Skin Lesion Analysis Toward Melanoma Detection 2018: A Challenge Hosted by the International Skin Imaging Collaboration (ISIC).* arXiv:1902.03368, 2019. <https://arxiv.org/abs/1902.03368>. (Protocolo de avaliação e Jaccard com limiar.)
+2. ISIC. *2018 Challenge - Task 1: Lesion Segmentation.* <https://challenge.isic-archive.com/landing/2018/45/>.
+3. DICE, L. R. Measures of the amount of ecologic association between species. *Ecology*, v. 26, n. 3, p. 297-302, 1945.
+4. HUTTENLOCHER, D. P.; KLANDERMAN, G. A.; RUCKLIDGE, W. J. Comparing images using the Hausdorff distance. *IEEE Transactions on Pattern Analysis and Machine Intelligence*, v. 15, n. 9, p. 850-863, 1993.
+5. EFRON, B.; TIBSHIRANI, R. J. *An Introduction to the Bootstrap.* Chapman & Hall, 1993.
+6. WILCOXON, F. Individual comparisons by ranking methods. *Biometrics Bulletin*, v. 1, n. 6, p. 80-83, 1945.
+7. KERBY, D. S. The simple difference formula: an approach to teaching nonparametric correlation. *Comprehensive Psychology*, v. 3, 2014. (Correlação bisserial de postos.)
+8. HOLM, S. A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics*, v. 6, n. 2, p. 65-70, 1979.
+9. FRIEDMAN, M. The use of ranks to avoid the assumption of normality implicit in the analysis of variance. *Journal of the American Statistical Association*, v. 32, n. 200, p. 675-701, 1937.
+10. DEMŠAR, J. Statistical comparisons of classifiers over multiple data sets. *Journal of Machine Learning Research*, v. 7, p. 1-30, 2006. (Teste de Nemenyi e diagrama de diferença crítica.)
+11. SPEARMAN, C. The proof and measurement of association between two things. *American Journal of Psychology*, v. 15, n. 1, p. 72-101, 1904.
+12. SHARMA, G.; WU, W.; DALAL, E. N. The CIEDE2000 color-difference formula. *Color Research & Application*, v. 30, n. 1, p. 21-30, 2005. (Contraste ΔE em CIELAB.)

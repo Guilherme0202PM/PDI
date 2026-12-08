@@ -103,7 +103,7 @@ A implementação foi desenvolvida em Python, utilizando o Google Colab e biblio
 
 | Biblioteca | Finalidade |
 | --- | --- |
-| OpenCV (`cv2`, versão 4.14.0 na execução registrada) | Leitura, redimensionamento, morfologia, limiarização e inpainting |
+| OpenCV (`cv2`, versão 4.14.0 na execução registrada; o `requirements.txt` fixa a 5.1, e o inpainting pode variar em detalhes de implementação, mudando levemente PSNR e SSIM) | Leitura, redimensionamento, morfologia, limiarização e inpainting |
 | NumPy (2.4.6) | Operações matriciais, máscaras e geração de números pseudoaleatórios |
 | Pandas (2.2.3) | Organização e análise dos resultados experimentais |
 | scikit-image | PSNR e SSIM |
@@ -656,6 +656,11 @@ A etapa de desenvolvimento e experimentação individual está concluída. A con
 5. OpenCV. *Morphological Transformations.* <https://docs.opencv.org/4.x/d9/d61/tutorial_py_morphological_ops.html>.
 6. OpenCV. *Inpainting.* <https://docs.opencv.org/4.x/d7/d8b/group__photo__inpaint.html>.
 7. scikit-image. *Image quality metrics.* <https://scikit-image.org/docs/stable/api/skimage.metrics.html>.
+8. LEE, T. et al. DullRazor: a software approach to hair removal from images. *Computers in Biology and Medicine*, v. 27, n. 6, p. 533-543, 1997. <https://doi.org/10.1016/S0010-4825(97)00020-6>. (Remoção de pelos por fechamento morfológico e inpainting.)
+9. TELEA, A. An image inpainting technique based on the fast marching method. *Journal of Graphics Tools*, v. 9, n. 1, p. 23-34, 2004. <https://doi.org/10.1080/10867651.2004.10487596>.
+10. BERTALMÍO, M.; BERTOZZI, A. L.; SAPIRO, G. Navier-Stokes, fluid dynamics, and image and video inpainting. *Proceedings of the IEEE CVPR*, v. 1, p. 355-362, 2001. <https://doi.org/10.1109/CVPR.2001.990497>.
+11. WANG, Z. et al. Image quality assessment: from error visibility to structural similarity. *IEEE Transactions on Image Processing*, v. 13, n. 4, p. 600-612, 2004. (SSIM.)
+12. GONZALEZ, R. C.; WOODS, R. E. *Digital Image Processing*. 4. ed. Pearson, 2018. Cap. 9 (morfologia: fechamento e top-hat/black-hat).
 
 ---
 
