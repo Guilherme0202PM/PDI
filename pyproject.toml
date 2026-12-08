@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdi-lesoes"
+version = "1.0.0"
+description = "Segmentação de lesões de pele com PDI clássico (ISIC 2018 Task 1)"
+requires-python = ">=3.11"
+
+# Os módulos ficam soltos em src/ (sem pacote): `pip install -e .` os deixa importáveis de qualquer
+# lugar, então notebooks e testes continuam com `from pipeline import ...`
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = [
+    "ablation",
+    "animation",
+    "consolidation",
+    "dataset",
+    "evaluation",
+    "experiment",
+    "failure_analysis",
+    "integration",
+    "overview",
+    "pipeline",
+    "plots",
+    "postprocessing",
+    "preprocessing",
+    "segmentation",
+    "state_machine",
+    "statistical_analysis",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

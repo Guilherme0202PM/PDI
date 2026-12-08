@@ -55,7 +55,7 @@ O notebook utiliza a mesma pasta compartilhada do Google Drive da Parte 1 e apli
 4. Com `RERUN_EXPERIMENTS = False` (padrão), os CSVs já salvos em `resultados_segmentacao/` são reaproveitados e só as figuras são refeitas. Com `True`, todos os experimentos são recalculados (dezenas de minutos).
 5. Os resultados ficam em `resultados_segmentacao/`; a configuração escolhida é exportada em `configuracao_final.json`, lida pelas Partes 3 e 4.
 
-Os testes automáticos dos módulos (`segmentation.py` entre eles) rodam com `python tests.py`.
+Os testes automáticos dos módulos (`src/segmentation.py` entre eles) rodam com `python tests/test_modules.py`.
 
 ## 4. Métricas de avaliação
 

@@ -27,7 +27,8 @@ import segmentation
 from pipeline import FINAL_PIPELINE, PipelineConfig, SkipWhenEmpty
 from state_machine import State
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent  # raiz do repositório (este arquivo fica em src/)
+CODE_DIRS = ("src", "tests")
 PART_BY_MODULE = {
     "preprocessing": "1. Pré-processamento",
     "segmentation": "2. Segmentação",
@@ -218,11 +219,18 @@ def module_summary(path: Path) -> str:
     return " ".join(docstring.split("\n\n")[0].split())
 
 
-def module_map(root: Path = ROOT, exclude: Iterable[str] = ("animation.py",)) -> pd.DataFrame:
-    """Os módulos Python da raiz com a primeira linha da docstring."""
-    files = sorted(path for path in root.glob("*.py") if path.name not in set(exclude))
+def module_map(
+    root: Path = ROOT, folders: Iterable[str] = CODE_DIRS, exclude: Iterable[str] = ("animation.py",)
+) -> pd.DataFrame:
+    """Os módulos Python de `src/` e `tests/` com a primeira linha da docstring."""
+    files = [
+        path for folder in folders for path in sorted((root / folder).glob("*.py")) if path.name not in set(exclude)
+    ]
     return pd.DataFrame(
-        [{"módulo": f"[{path.name}]({path.name})", "responsabilidade": module_summary(path)} for path in files]
+        [
+            {"módulo": f"[{path.name}]({relative_path(path)})", "responsabilidade": module_summary(path)}
+            for path in files
+        ]
     )
 
 

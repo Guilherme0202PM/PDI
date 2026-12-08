@@ -35,11 +35,11 @@ Coloque em `dados/` os ZIPs (ou as pastas extraídas) de validação e teste da 
 
 | Comando | O que faz | Tempo (12 núcleos) |
 | --- | --- | --- |
-| `python integration.py --workers 10 --rerun` | todos os experimentos -> `integration_results/` | ~12 min |
-| `python integration.py` | relê os CSVs salvos e só refaz as figuras | ~30 s |
-| `python integration.py --only ablation --rerun` | um único experimento | ~6 min |
-| `python pipeline.py --subset teste --save-masks` | só o pipeline, gravando as máscaras em `dados/pipeline_masks/` | ~3 min |
-| `python tests_integration.py` | 39 testes da Parte 4 (`python tests.py` roda os 90 das Partes 1 a 3) | ~10 s |
+| `python -m integration --workers 10 --rerun` | todos os experimentos -> `integration_results/` | ~12 min |
+| `python -m integration` | relê os CSVs salvos e só refaz as figuras | ~30 s |
+| `python -m integration --only ablation --rerun` | um único experimento | ~6 min |
+| `python -m pipeline --subset teste --save-masks` | só o pipeline, gravando as máscaras em `dados/pipeline_masks/` | ~3 min |
+| `python tests/test_integration.py` | 40 testes da Parte 4 (`python tests/test_modules.py` roda os 90 das Partes 1 a 3) | ~10 s |
 
 O notebook `04_integration_evaluation.ipynb` chama as mesmas funções, mostra tabelas e figuras e gera as animações. Com `RERUN = False` ele reaproveita os resultados já salvos. Toda execução grava `integration_results/environment.json` (versões do Python e dos pacotes, semente e argumentos).
 
@@ -47,7 +47,7 @@ As animações usam o [manim](https://github.com/ManimCommunity/manim) sem LaTeX
 
 ## 3. Organização do código
 
-Os módulos fazem as contas; o notebook só chama funções e visualiza.
+Os módulos (em `src/`) fazem as contas; o notebook só chama funções e visualiza.
 
 | Módulo | Responsabilidade |
 | --- | --- |

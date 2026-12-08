@@ -158,7 +158,7 @@ $$H' = \operatorname{round}(sH), \qquad W' = \operatorname{round}(sW)$$
 | Ampliação de imagens | `cv2.INTER_LINEAR` |
 | Redimensionamento de máscaras, quando fornecidas à função | `cv2.INTER_NEAREST` |
 
-O vizinho mais próximo evita a introdução de valores intermediários nas máscaras binárias. A função `standardize_image()` (`preprocessing.py`) aplica as mesmas dimensões à imagem; para a máscara, o `Standardize` usa o vizinho mais próximo.
+O vizinho mais próximo evita a introdução de valores intermediários nas máscaras binárias. A função `standardize_image()` (`src/preprocessing.py`) aplica as mesmas dimensões à imagem; para a máscara, o `Standardize` usa o vizinho mais próximo.
 
 Essa escolha uniformiza a escala computacional, mas não garante a mesma escala física dos pelos. A resolução de 1024 pixels foi mantida fixa nos experimentos; não foi realizada uma comparação quantitativa entre resoluções alternativas.
 
@@ -549,7 +549,7 @@ Com base na análise de sensibilidade, na busca em grade e na confirmação ampl
 | Inpainting | Telea | Navier-Stokes |
 | Raio | 3 | 1 |
 
-A remoção de pelos está em `preprocessing.py` (`RemoveHair`); a configuração escolhida é `SELECTED_PREPROCESSING` e a inicial, `INITIAL_PREPROCESSING`. Para aplicá-la a uma imagem:
+A remoção de pelos está em `src/preprocessing.py` (`RemoveHair`); a configuração escolhida é `SELECTED_PREPROCESSING` e a inicial, `INITIAL_PREPROCESSING`. Para aplicá-la a uma imagem:
 
 ```python
 from preprocessing import PREPROCESSING, Sample

@@ -47,7 +47,7 @@ O contraste entre lesão e pele é o fator que mais pesa (Spearman 0,51 com o Di
 
 ## O pipeline
 
-Cada etapa é um estado de uma máquina de estados (`state_machine.py`) e todas passam o mesmo contexto (`Sample`) adiante.
+Cada etapa é um estado de uma máquina de estados (`src/state_machine.py`) e todas passam o mesmo contexto (`Sample`) adiante.
 
 | Parte | Responsável | O que faz | Configuração escolhida | Detalhes |
 | --- | --- | --- | --- | --- |
@@ -60,19 +60,19 @@ Cada etapa é um estado de uma máquina de estados (`state_machine.py`) e todas 
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # instala também os módulos de src/ (modo editável)
 ```
 
 Coloque em `dados/` os ZIPs (ou as pastas extraídas) da ISIC 2018 Task 1: validação e teste, com as máscaras de referência. O treinamento só é necessário para refazer os experimentos da Parte 1.
 
 | Comando | O que faz |
 | --- | --- |
-| `python pipeline.py --subset teste --save-masks` | roda o pipeline no teste e grava as máscaras em `dados/pipeline_masks/` |
-| `python integration.py` | refaz as figuras da Parte 4 a partir dos CSVs salvos (~30 s) |
-| `python integration.py --workers 10 --rerun` | recalcula todos os experimentos da Parte 4 (~12 min) |
-| `python tests.py` e `python tests_integration.py` | testes das Partes 1 a 3 e da Parte 4 |
+| `python -m pipeline --subset teste --save-masks` | roda o pipeline no teste e grava as máscaras em `dados/pipeline_masks/` |
+| `python -m integration` | refaz as figuras da Parte 4 a partir dos CSVs salvos (~30 s) |
+| `python -m integration --workers 10 --rerun` | recalcula todos os experimentos da Parte 4 (~12 min) |
+| `python tests/test_modules.py` e `python tests/test_integration.py` | testes das Partes 1 a 3 e da Parte 4 (ou `pytest`) |
 
-Para usar o pipeline no seu código:
+Os comandos rodam da raiz do repositório. Para usar o pipeline no seu código:
 
 ```python
 import cv2
@@ -98,28 +98,32 @@ O `00_visao_geral.ipynb` resume em uma página as técnicas, os parâmetros, os 
 ├── 04_integration_evaluation.ipynb Parte 4: avaliação do pipeline completo
 ├── pipeline.ipynb                  pipeline final nas imagens de validação ou teste
 │
-├── state_machine.py                motor de máquina de estados (State, StateMachine)
-├── preprocessing.py                Sample, padronização e remoção de pelos
-├── segmentation.py                 canais, suavização, vinheta, Otsu e crescimento de regiões
-├── postprocessing.py               refinamento, suavização do contorno e medidas
-├── evaluation.py                   Dice, Jaccard, matriz de confusão por pixel e HD95
-├── dataset.py                      leitura dos ZIPs (local ou Drive), pares imagem/máscara e cache
-├── experiment.py                   ciclo de vida dos experimentos e avaliação em lote
-├── pipeline.py                     pipeline completo em lote e linha de comando
-├── overview.py                     etapa -> técnica, parâmetros, linha no código e motivo da escolha
-├── integration.py                  experimentos da Parte 4
-├── ablation.py                     combinações liga/desliga das etapas
-├── statistical_analysis.py         IC bootstrap, Wilcoxon, Holm, Friedman e Nemenyi
-├── failure_analysis.py             características e categorias de falha
-├── consolidation.py                junta as análises de sensibilidade das Partes 1 a 3
-├── plots.py, animation.py          gráficos e animações (manim)
-├── tests.py, tests_integration.py  testes
+├── src/                            código (instalado com `pip install -e .`)
+│   ├── state_machine.py            motor de máquina de estados (State, StateMachine)
+│   ├── preprocessing.py            Sample, padronização e remoção de pelos
+│   ├── segmentation.py             canais, suavização, vinheta, Otsu e crescimento de regiões
+│   ├── postprocessing.py           refinamento, suavização do contorno e medidas
+│   ├── evaluation.py               Dice, Jaccard, matriz de confusão por pixel e HD95
+│   ├── dataset.py                  leitura dos ZIPs (local ou Drive), pares imagem/máscara e cache
+│   ├── experiment.py               ciclo de vida dos experimentos e avaliação em lote
+│   ├── pipeline.py                 pipeline completo em lote e linha de comando
+│   ├── overview.py                 etapa -> técnica, parâmetros, linha no código e motivo da escolha
+│   ├── integration.py              experimentos da Parte 4
+│   ├── ablation.py                 combinações liga/desliga das etapas
+│   ├── statistical_analysis.py     IC bootstrap, Wilcoxon, Holm, Friedman e Nemenyi
+│   ├── failure_analysis.py         características e categorias de falha
+│   ├── consolidation.py            junta as análises de sensibilidade das Partes 1 a 3
+│   └── plots.py, animation.py      gráficos e animações (manim)
+├── tests/
+│   ├── test_modules.py             testes das Partes 1 a 3
+│   └── test_integration.py         testes da Parte 4
 │
 ├── resultados_preprocessamento/    CSVs e figuras da Parte 1
 ├── resultados_segmentacao/         CSVs e figuras da Parte 2
 ├── resultados_posprocessamento/    CSVs e figuras da Parte 3
 ├── integration_results/            CSVs, figuras e animações da Parte 4
 ├── readme_parte1.md ... readme_parte4.md  metodologia e resultados de cada parte
+├── pyproject.toml, requirements*.txt     dependências e instalação dos módulos de src/
 └── dados/                          dataset e cache (fora do git)
 ```
 
@@ -132,8 +136,8 @@ O `00_visao_geral.ipynb` resume em uma página as técnicas, os parâmetros, os 
 | Sensibilidade dos parâmetros | [Parte 1 §6.4](readme_parte1.md#64-e03---análise-de-sensibilidade), [Parte 2 §8](readme_parte2.md#8-experimentos-e-sensibilidade), [Parte 3 §5.3-5.4](readme_parte3.md#53-sensibilidade-das-operações-morfológicas) e o painel consolidado da [Parte 4 §7](readme_parte4.md#7-sensibilidade-consolidada) |
 | Métricas contra referência, com a origem citada | Máscaras oficiais da [ISIC 2018 Task 1](https://challenge.isic-archive.com/landing/2018/45/) ([dados](https://challenge.isic-archive.com/data/#2018)); Dice, Jaccard, Jaccard com limiar, matriz de confusão e HD95 ([Parte 4 §4.2](readme_parte4.md#42-métricas-por-imagem)) |
 | Falhas explicadas pela teoria | [Parte 1 §6.9](readme_parte1.md#69-e07---análise-de-falhas-e-interferências), [Parte 2 §11](readme_parte2.md#11-análise-de-falhas), [Parte 3 §7](readme_parte3.md#7-análise-de-falhas), [Parte 4 §8](readme_parte4.md#8-análise-global-de-falhas) |
-| Código reprodutível | [Como executar](#como-executar), versões fixadas, sementes registradas, `integration_results/environment.json` e 129 testes automáticos |
-| Resumo de técnicas, parâmetros e decisões | [00_visao_geral.ipynb](00_visao_geral.ipynb) e [overview.py](overview.py) |
+| Código reprodutível | [Como executar](#como-executar), versões fixadas, sementes registradas, `integration_results/environment.json` e 130 testes automáticos |
+| Resumo de técnicas, parâmetros e decisões | [00_visao_geral.ipynb](00_visao_geral.ipynb) e [src/overview.py](src/overview.py) |
 
 ## Limitações
 
