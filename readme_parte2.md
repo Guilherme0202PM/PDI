@@ -75,13 +75,7 @@ Foram analisados 10 canais: R, G, B (RGB), H, S, V (HSV), L\*, a\*, b\* (CIELAB)
 
 ![Histogramas lesão x pele por canal](resultados_segmentacao/histogramas_canais.png)
 
-A separação foi medida pela **área de sobreposição** dos dois histogramas normalizados (Σ min(h_lesão, h_pele); 0 = separação perfeita, 1 = histogramas idênticos), calculada a partir de `histogramas_canais.csv`:
-
-| Canal | B | S | G | Cinza | L\* | b\* | a\* | V | R | H |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sobreposição | **0,48** | **0,48** | **0,54** | 0,55 | 0,55 | 0,55 | 0,67 | 0,69 | 0,69 | 0,70 |
-
-Canais candidatos para os experimentos: **B, G e S**, os três de menor sobreposição. A explicação física: a melanina absorve mais nos comprimentos de onda curtos, então a lesão fica mais escura no azul (B) e no verde (G) do que no vermelho (R), em que pele e lesão refletem de modo parecido. No HSV, a pele clara tem saturação baixa e a lesão pigmentada tem saturação alta, enquanto o brilho (V = max(R, G, B)) é dominado pelo canal R e separa pouco. O L\* e o cinza são combinações que incluem o R e por isso ficam atrás do B.
+Canais candidatos para os experimentos: **B, G e S**, a partir de análise visual dos histogramas.
 
 ## 6. Segmentação por Otsu
 
