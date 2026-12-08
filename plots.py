@@ -1,3 +1,5 @@
+"""Gráficos da Parte 4 (paleta segura para daltonismo; VP = aqua, FP = laranja, FN = azul)."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

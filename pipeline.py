@@ -1,3 +1,12 @@
+"""Parte 4: o pipeline final (Partes 1 -> 2 -> 3) numa máquina de estados, execução em lote e avaliação.
+
+`FINAL_PIPELINE` junta as configurações escolhidas de cada parte; para mudar um parâmetro, altere a constante
+de origem (`SELECTED_PREPROCESSING`, `SELECTED_SEGMENTATION` ou `SELECTED_CONFIG`). `overview.py` lista cada
+etapa com a técnica, os parâmetros e o motivo da escolha.
+
+    python pipeline.py --subset teste --save-masks
+"""
+
 from __future__ import annotations
 
 import argparse

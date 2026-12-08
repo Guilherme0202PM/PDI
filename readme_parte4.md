@@ -39,7 +39,7 @@ Coloque em `dados/` os ZIPs (ou as pastas extraídas) de validação e teste da 
 | `python integration.py` | relê os CSVs salvos e só refaz as figuras | ~30 s |
 | `python integration.py --only ablation --rerun` | um único experimento | ~6 min |
 | `python pipeline.py --subset teste --save-masks` | só o pipeline, gravando as máscaras em `dados/pipeline_masks/` | ~3 min |
-| `python tests_integration.py` | 35 testes da Parte 4 (`python tests.py` roda os 90 das Partes 1 a 3) | ~10 s |
+| `python tests_integration.py` | 39 testes da Parte 4 (`python tests.py` roda os 90 das Partes 1 a 3) | ~10 s |
 
 O notebook `04_integration_evaluation.ipynb` chama as mesmas funções, mostra tabelas e figuras e gera as animações. Com `RERUN = False` ele reaproveita os resultados já salvos. Toda execução grava `integration_results/environment.json` (versões do Python e dos pacotes, semente e argumentos).
 

@@ -1,3 +1,6 @@
+"""Testes da Parte 4 (avaliação, pipeline, ablação, estatística, consolidação e falhas). Rode `python tests_integration.py`."""
+
+import re
 import tempfile
 from pathlib import Path
 
@@ -34,6 +37,7 @@ from evaluation import (  # noqa: E402
     jaccard_index,
 )
 from failure_analysis import AREA_RATIO_COLUMN, Failure, best_by_condition, categorize, classify  # noqa: E402
+from overview import DECISIONS, markdown_table, pipeline_overview, selected_configurations, unwrap  # noqa: E402
 from pipeline import (  # noqa: E402
     FINAL_PIPELINE,
     PipelineConfig,
@@ -349,6 +353,34 @@ def test_best_by_condition_picks_the_top_image_of_each_condition_without_repeats
     assert best[Column.ID].is_unique and len(best) == 6
     small = table[table["fracao_lesao"] <= table["fracao_lesao"].quantile(0.25)]
     assert best.iloc[0][Column.ID] == small.loc[small["dice"].idxmax(), Column.ID]
+
+
+def test_overview_has_one_documented_row_per_pipeline_step():
+    table = pipeline_overview()
+    assert len(table) == len(FINAL_PIPELINE.states())
+    assert all(type(unwrap(state)) in DECISIONS for state in FINAL_PIPELINE.states())
+    assert "threshold=40" in table.loc[table["etapa"] == "Remover pelos", "parâmetros"].item()
+
+
+def test_overview_links_point_to_the_definition_line():
+    links = [*pipeline_overview()["código"], *selected_configurations()["constante"]]
+    for text in links:
+        name, path, line = re.fullmatch(r"\[(\w+)\]\(([\w.]+)#L(\d+)\)", text).groups()
+        source = Path(path).read_text().splitlines()[int(line) - 1 :]
+        assert any(re.match(rf"(class {name}\b|{name}\s*[:=])", row) for row in source[:3]), text
+
+
+def test_overview_evidence_links_reach_existing_sections():
+    for decision in DECISIONS.values():
+        path, anchor = decision.evidence.split("#")
+        headings = re.findall(r"^#+ (.*)$", Path(path).read_text(), re.MULTILINE)
+        slugs = {re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-") for heading in headings}
+        assert anchor in slugs, decision.evidence
+
+
+def test_markdown_table_escapes_pipes():
+    table = markdown_table(pd.DataFrame({"a": ["x|y"]}))
+    assert table.splitlines()[-1] == "| x\\|y |"
 
 
 if __name__ == "__main__":

@@ -2,6 +2,8 @@
 
 Trabalho de Processamento Digital de Imagens (PGC111, FACOM/UFU). O pipeline segmenta lesões de pele em imagens dermatoscópicas da ISIC 2018 (Task 1) só com técnicas clássicas: morfologia, limiarização, crescimento de regiões e descritores de Fourier. Não usa redes neurais nem modelos pré-treinados.
 
+Para uma visão rápida de cada etapa (técnica, parâmetros, testes e motivo da escolha, com links para o código), comece pelo [00_visao_geral.ipynb](00_visao_geral.ipynb).
+
 ![Pipeline etapa a etapa em quatro imagens difíceis do teste](integration_results/animations/pipeline_steps_grid.gif)
 
 ## Resultados
@@ -83,12 +85,13 @@ result.contour   # contorno suavizado
 result.measures  # assimetria e irregularidade da borda
 ```
 
-Os notebooks `01` a `04` mostram o passo a passo e os experimentos de cada parte. Com `RERUN_EXPERIMENTS = False` (ou `RERUN = False` no 04) eles reaproveitam os resultados salvos e só refazem as figuras. No Colab, os notebooks 01, 02, 04 e o `pipeline.ipynb` baixam os dados do Drive compartilhado.
+O `00_visao_geral.ipynb` resume em uma página as técnicas, os parâmetros, os testes e o porquê de cada escolha, com links para a linha de cada etapa no código; roda em ~20 s sem recalcular nada. Os notebooks `01` a `04` mostram o passo a passo e os experimentos de cada parte. Com `RERUN_EXPERIMENTS = False` (ou `RERUN = False` no 04) eles reaproveitam os resultados salvos e só refazem as figuras. No Colab, os notebooks 01, 02, 04 e o `pipeline.ipynb` baixam os dados do Drive compartilhado.
 
 ## Organização do repositório
 
 ```text
 .
+├── 00_visao_geral.ipynb            comece aqui: técnicas, parâmetros, testes e decisões de cada etapa
 ├── 01_Preprocessamento.ipynb       Parte 1: remoção de pelos e seus experimentos
 ├── 02_segmentacao.ipynb            Parte 2: canais de cor, Otsu e crescimento de regiões
 ├── 03_posprocessamento.ipynb       Parte 3: refinamento, contorno e medidas de forma
@@ -103,6 +106,7 @@ Os notebooks `01` a `04` mostram o passo a passo e os experimentos de cada parte
 ├── dataset.py                      leitura dos ZIPs (local ou Drive), pares imagem/máscara e cache
 ├── experiment.py                   ciclo de vida dos experimentos e avaliação em lote
 ├── pipeline.py                     pipeline completo em lote e linha de comando
+├── overview.py                     etapa -> técnica, parâmetros, linha no código e motivo da escolha
 ├── integration.py                  experimentos da Parte 4
 ├── ablation.py                     combinações liga/desliga das etapas
 ├── statistical_analysis.py         IC bootstrap, Wilcoxon, Holm, Friedman e Nemenyi
@@ -116,7 +120,6 @@ Os notebooks `01` a `04` mostram o passo a passo e os experimentos de cada parte
 ├── resultados_posprocessamento/    CSVs e figuras da Parte 3
 ├── integration_results/            CSVs, figuras e animações da Parte 4
 ├── readme_parte1.md ... readme_parte4.md  metodologia e resultados de cada parte
-├── arguicao.md                     perguntas prováveis da arguição, com respostas
 └── dados/                          dataset e cache (fora do git)
 ```
 
@@ -129,8 +132,8 @@ Os notebooks `01` a `04` mostram o passo a passo e os experimentos de cada parte
 | Sensibilidade dos parâmetros | [Parte 1 §6.4](readme_parte1.md#64-e03---análise-de-sensibilidade), [Parte 2 §8](readme_parte2.md#8-experimentos-e-sensibilidade), [Parte 3 §5.3-5.4](readme_parte3.md#53-sensibilidade-das-operações-morfológicas) e o painel consolidado da [Parte 4 §7](readme_parte4.md#7-sensibilidade-consolidada) |
 | Métricas contra referência, com a origem citada | Máscaras oficiais da [ISIC 2018 Task 1](https://challenge.isic-archive.com/landing/2018/45/) ([dados](https://challenge.isic-archive.com/data/#2018)); Dice, Jaccard, Jaccard com limiar, matriz de confusão e HD95 ([Parte 4 §4.2](readme_parte4.md#42-métricas-por-imagem)) |
 | Falhas explicadas pela teoria | [Parte 1 §6.9](readme_parte1.md#69-e07---análise-de-falhas-e-interferências), [Parte 2 §11](readme_parte2.md#11-análise-de-falhas), [Parte 3 §7](readme_parte3.md#7-análise-de-falhas), [Parte 4 §8](readme_parte4.md#8-análise-global-de-falhas) |
-| Código reprodutível | [Como executar](#como-executar), versões fixadas, sementes registradas, `integration_results/environment.json` e 125 testes automáticos |
-| Preparação para a arguição | [arguicao.md](arguicao.md) |
+| Código reprodutível | [Como executar](#como-executar), versões fixadas, sementes registradas, `integration_results/environment.json` e 129 testes automáticos |
+| Resumo de técnicas, parâmetros e decisões | [00_visao_geral.ipynb](00_visao_geral.ipynb) e [overview.py](overview.py) |
 
 ## Limitações
 

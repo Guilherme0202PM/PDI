@@ -1,3 +1,5 @@
+"""Parte 4: plano de fatores liga/desliga, exploração em árvore de todas as combinações e análises de contribuição."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

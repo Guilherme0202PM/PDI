@@ -1,3 +1,5 @@
+"""Parte 4: resumo com IC bootstrap, macro x micro, Wilcoxon pareado, correção de Holm, Friedman + Nemenyi e Spearman."""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
