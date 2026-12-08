@@ -1,5 +1,5 @@
 """Testes dos módulos reaproveitáveis (motor de estados, avaliação, pré-processamento, segmentação, dataset
-e pós-processamento).  Uso:  python tests.py   (também roda com pytest)
+e pós-processamento).  Uso:  python tests/test_modules.py   (também roda com pytest)
 
 Os testes da Parte 3 usam formas sintéticas; os da Parte 2 conferem a configuração final versionada.
 """

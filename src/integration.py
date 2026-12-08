@@ -1,6 +1,6 @@
 """Parte 4: os quatro experimentos (pipeline, ablação, falhas e sensibilidade) e o comando único de reprodução.
 
-    python integration.py --workers 10 --rerun
+    python -m integration --workers 10 --rerun
 """
 
 from __future__ import annotations

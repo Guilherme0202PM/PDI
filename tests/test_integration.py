@@ -1,4 +1,7 @@
-"""Testes da Parte 4 (avaliação, pipeline, ablação, estatística, consolidação e falhas). Rode `python tests_integration.py`."""
+"""Testes da Parte 4 (avaliação, pipeline, ablação, estatística, consolidação e falhas).
+
+Uso:  python tests/test_integration.py   (também roda com pytest)
+"""
 
 import re
 import tempfile
@@ -37,7 +40,15 @@ from evaluation import (  # noqa: E402
     jaccard_index,
 )
 from failure_analysis import AREA_RATIO_COLUMN, Failure, best_by_condition, categorize, classify  # noqa: E402
-from overview import DECISIONS, markdown_table, pipeline_overview, selected_configurations, unwrap  # noqa: E402
+from overview import (  # noqa: E402
+    DECISIONS,
+    ROOT,
+    markdown_table,
+    module_map,
+    pipeline_overview,
+    selected_configurations,
+    unwrap,
+)
 from pipeline import (  # noqa: E402
     FINAL_PIPELINE,
     PipelineConfig,
@@ -331,7 +342,7 @@ def test_one_at_a_time_keeps_the_other_parameters_at_the_base():
 
 
 def test_consolidate_reads_the_three_committed_result_folders():
-    table = consolidate(Path(__file__).parent)
+    table = consolidate(ROOT)
     assert set(table["parte"]) == {"1", "2", "3"}
     assert table["selecionado"].any() and table["media"].notna().all()
 
@@ -365,17 +376,23 @@ def test_overview_has_one_documented_row_per_pipeline_step():
 def test_overview_links_point_to_the_definition_line():
     links = [*pipeline_overview()["código"], *selected_configurations()["constante"]]
     for text in links:
-        name, path, line = re.fullmatch(r"\[(\w+)\]\(([\w.]+)#L(\d+)\)", text).groups()
-        source = Path(path).read_text().splitlines()[int(line) - 1 :]
+        name, path, line = re.fullmatch(r"\[(\w+)\]\(([\w./]+)#L(\d+)\)", text).groups()
+        source = (ROOT / path).read_text().splitlines()[int(line) - 1 :]
         assert any(re.match(rf"(class {name}\b|{name}\s*[:=])", row) for row in source[:3]), text
 
 
 def test_overview_evidence_links_reach_existing_sections():
     for decision in DECISIONS.values():
         path, anchor = decision.evidence.split("#")
-        headings = re.findall(r"^#+ (.*)$", Path(path).read_text(), re.MULTILINE)
+        headings = re.findall(r"^#+ (.*)$", (ROOT / path).read_text(), re.MULTILINE)
         slugs = {re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-") for heading in headings}
         assert anchor in slugs, decision.evidence
+
+
+def test_module_map_links_reach_the_files():
+    for text in module_map()["módulo"]:
+        name, path = re.fullmatch(r"\[([\w.]+)\]\(([\w./]+)\)", text).groups()
+        assert (ROOT / path).is_file() and Path(path).name == name, text
 
 
 def test_markdown_table_escapes_pipes():

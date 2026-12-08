@@ -4,7 +4,7 @@
 de origem (`SELECTED_PREPROCESSING`, `SELECTED_SEGMENTATION` ou `SELECTED_CONFIG`). `overview.py` lista cada
 etapa com a técnica, os parâmetros e o motivo da escolha.
 
-    python pipeline.py --subset teste --save-masks
+    python -m pipeline --subset teste --save-masks
 """
 
 from __future__ import annotations

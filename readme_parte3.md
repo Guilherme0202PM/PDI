@@ -45,7 +45,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 unzip ISIC2018_Task1-2_Validation_Input.zip -d dados
 unzip ISIC2018_Task1_Validation_GroundTruth.zip -d dados
 
-.venv/bin/python tests.py                           # testes dos módulos (motor, avaliação, pré-processamento...)
+.venv/bin/python tests/test_modules.py              # testes dos módulos (motor, avaliação, pré-processamento...)
 ```
 
 Abra o `03_posprocessamento.ipynb` no Jupyter ou no VS Code (kernel do `.venv`), ou execute-o com `nbclient`. Ele faz tudo: gera (e guarda em `dados/cache/`) as máscaras de entrada com os módulos das Partes 1 e 2, mostra o passo a passo em uma imagem, executa os experimentos e apresenta os resultados. Com `RERUN_EXPERIMENTS = False` (padrão) ele reaproveita os CSVs de `resultados_posprocessamento/` e só refaz as figuras; com `True` recalcula tudo (cerca de 7 minutos).
@@ -160,7 +160,7 @@ A máscara é recortada e alinhada pelos momentos de segunda ordem (`cv2.moments
 | Convexidade | perímetro do casco / P | 1 |
 | Energia de alta frequência | fração da energia dos descritores de Fourier (sem DC) nos harmônicos \|k\| >= 8 | 0 |
 
-A energia de alta frequência é invariante a translação, rotação e escala. Verificações com formas sintéticas (`tests.py`): círculo, elipse em vários ângulos (assimetria ~ 0 em todos), "gota" (assimetria só no eixo menor) e estrela de 10 pontas.
+A energia de alta frequência é invariante a translação, rotação e escala. Verificações com formas sintéticas (`tests/test_modules.py`): círculo, elipse em vários ângulos (assimetria ~ 0 em todos), "gota" (assimetria só no eixo menor) e estrela de 10 pontas.
 
 **Viés do perímetro em pixels:** o perímetro medido sobre o contorno de pixels (`cv2.arcLength`) é inflado em cerca de 5 % (círculo sintético: compacidade 1,113 em vez de 1,0). Medidas calculadas sobre a máscara bruta carregam esse viés; por isso as medidas de fidelidade são calculadas após a suavização.
 
@@ -295,6 +295,8 @@ Nas referências, a suavização com K = 8 reduz em média **72,6 %** a energia 
 
 ## 9. Organização dos arquivos
 
+O código fica em `src/` e os testes em `tests/`.
+
 | Arquivo | Conteúdo |
 | --- | --- |
 | `state_machine.py` | Motor genérico de máquina de estados finita |
@@ -304,7 +306,7 @@ Nas referências, a suavização com K = 8 reduz em média **72,6 %** a energia 
 | `evaluation.py` | `SegmentationMetrics` (Dice, Jaccard e demais) e `overlay_contours` |
 | `dataset.py` | ZIPs (Drive ou pasta local), pares imagem/referência, validação e cache das imagens processadas |
 | `experiment.py` | Ciclo de vida dos experimentos (`Experiment`), `SampleSet` e avaliação em lote |
-| `tests.py` | Testes de todos os módulos |
+| `tests/test_modules.py` | Testes de todos os módulos |
 | `03_posprocessamento.ipynb` | Passo a passo, experimentos (exclusivos da Parte 3) e resultados |
 | `resultados_posprocessamento/` | CSVs e figuras dos experimentos |
 | `requirements.txt`, `requirements-dev.txt` | Dependências (a segunda inclui `radon` e `ruff`) |
