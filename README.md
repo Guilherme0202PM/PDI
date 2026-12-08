@@ -116,8 +116,21 @@ Os notebooks `01` a `04` mostram o passo a passo e os experimentos de cada parte
 ├── resultados_posprocessamento/    CSVs e figuras da Parte 3
 ├── integration_results/            CSVs, figuras e animações da Parte 4
 ├── readme_parte1.md ... readme_parte4.md  metodologia e resultados de cada parte
+├── arguicao.md                     perguntas prováveis da arguição, com respostas
 └── dados/                          dataset e cache (fora do git)
 ```
+
+## Checklist do projeto
+
+| Requisito | Onde está |
+| --- | --- |
+| Nenhuma rede neural | Só OpenCV, NumPy, SciPy e scikit-image ([requirements.txt](requirements.txt)); nenhuma etapa de treinamento |
+| Duas alternativas por etapa central | Parte 1: Telea x Navier-Stokes x sem remoção ([§6](readme_parte1.md#6-experimentos-e-resultados)); Parte 2: Otsu x crescimento de regiões em 3 canais ([§9](readme_parte2.md#9-otsu-x-crescimento-de-regiões)); Parte 3: com x sem pós-processamento e 5 critérios de seleção ([§5](readme_parte3.md#5-experimentos-e-resultados)); Parte 4: 256 combinações de etapas x 2 métodos ([§6](readme_parte4.md#6-contribuição-de-cada-etapa)) |
+| Sensibilidade dos parâmetros | [Parte 1 §6.4](readme_parte1.md#64-e03---análise-de-sensibilidade), [Parte 2 §8](readme_parte2.md#8-experimentos-e-sensibilidade), [Parte 3 §5.3-5.4](readme_parte3.md#53-sensibilidade-das-operações-morfológicas) e o painel consolidado da [Parte 4 §7](readme_parte4.md#7-sensibilidade-consolidada) |
+| Métricas contra referência, com a origem citada | Máscaras oficiais da [ISIC 2018 Task 1](https://challenge.isic-archive.com/landing/2018/45/) ([dados](https://challenge.isic-archive.com/data/#2018)); Dice, Jaccard, Jaccard com limiar, matriz de confusão e HD95 ([Parte 4 §4.2](readme_parte4.md#42-métricas-por-imagem)) |
+| Falhas explicadas pela teoria | [Parte 1 §6.9](readme_parte1.md#69-e07---análise-de-falhas-e-interferências), [Parte 2 §11](readme_parte2.md#11-análise-de-falhas), [Parte 3 §7](readme_parte3.md#7-análise-de-falhas), [Parte 4 §8](readme_parte4.md#8-análise-global-de-falhas) |
+| Código reprodutível | [Como executar](#como-executar), versões fixadas, sementes registradas, `integration_results/environment.json` e 125 testes automáticos |
+| Preparação para a arguição | [arguicao.md](arguicao.md) |
 
 ## Limitações
 
@@ -130,5 +143,7 @@ Próximos passos e a análise completa estão em [readme_parte4.md](readme_parte
 ## Referências
 
 - Material de aula: PGC111 Processamento Digital de Imagens, FACOM/UFU.
-- ISIC 2018 Challenge, Task 1: Lesion Segmentation.
-- Documentação do OpenCV.
+- CODELLA, N. et al. *Skin Lesion Analysis Toward Melanoma Detection 2018: A Challenge Hosted by the International Skin Imaging Collaboration (ISIC).* arXiv:1902.03368, 2019. <https://arxiv.org/abs/1902.03368>.
+- ISIC. *2018 Challenge - Task 1: Lesion Segmentation.* <https://challenge.isic-archive.com/landing/2018/45/>.
+- GONZALEZ, R. C.; WOODS, R. E. *Digital Image Processing*. 4. ed. Pearson, 2018.
+- As referências de cada método (DullRazor, Telea, Navier-Stokes, Otsu, crescimento de regiões, descritores de Fourier, testes estatísticos) estão no fim de cada `readme_parteN.md`.
