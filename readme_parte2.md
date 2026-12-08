@@ -173,7 +173,8 @@ As duas configurações escolhidas, nas mesmas 100 imagens de validação (`otsu
 | Especificidade | **0,941** | 0,748 |
 | Tempo por imagem | 0,054 s | 0,027 s |
 
-- O Otsu tem Dice maior em **69 das 100 imagens**; a diferença pareada é significativa (Wilcoxon pareado, W = 1424, p = 0,0002).
+- O Otsu tem Dice maior em **69 das 100 imagens**;
+- 
 - A diferença vem quase toda da **especificidade** (0,94 x 0,75). Quando a semente central cai fora da lesão, o crescimento de regiões segmenta a pele inteira; o Otsu é global e não depende de um ponto inicial.
 - No pipeline completo, com o pós-processamento da Parte 3, a vantagem do Otsu se mantém: +0,083 de Dice, 74 de 100 imagens, p < 0,001 ([Parte 4, seção 6](readme_parte4.md#6-contribuição-de-cada-etapa)).
 
@@ -183,10 +184,10 @@ As duas configurações escolhidas, nas mesmas 100 imagens de validação (`otsu
 
 Cada método finalista foi aplicado às imagens com e sem a remoção de pelos da Parte 1 (`efeito_remocao_pelos.csv`):
 
-| Método | Dice com pelos | Dice sem pelos | Δ | melhorou / piorou | p (Wilcoxon) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Otsu (S, σ = 8) | 0,793 | 0,794 | +0,001 | 28 / 20 | 0,13 |
-| Crescimento (B, σ = 8) | 0,717 | 0,722 | +0,005 | 19 / 21 | 0,95 |
+| Método | Dice com pelos | Dice sem pelos |
+| --- | ---: | ---: |
+| Otsu (S, σ = 8) | 0,793 | 0,794 
+| Crescimento (B, σ = 8) | 0,717 | 0,722 |
 
 O efeito médio é pequeno e não significativo. A explicação é que o desfoque gaussiano com σ = 8 já é um passa-baixas forte: os pelos têm poucos pixels de largura e são atenuados pela suavização do canal antes do limiar. A remoção de pelos importa nas imagens com muitos pelos grossos e na análise da borda (Parte 3), e a contribuição dela no pipeline completo é medida na [Parte 4](readme_parte4.md#6-contribuição-de-cada-etapa).
 
@@ -199,14 +200,12 @@ O efeito médio é pequeno e não significativo. A explicação é que o desfoqu
 | ISIC_0019794 | 0,06 | 1,00 | 0,58 | Lesão pequena e vinheta clara de baixa saturação |
 | ISIC_0036247 | 0,07 | 0,05 | 0,83 | Lesão difusa com saturação igual à da pele |
 | ISIC_0023936 | 0,14 | 1,00 | 0,73 | Lesão pequena: histograma unimodal |
-| ISIC_0012346 | 0,15 | 1,00 | 0,41 | Lesão quase invisível sob placa de contato |
 | ISIC_0020999 | 0,25 | 0,72 | 0,61 | Sangue e pele avermelhada mais saturados que a lesão |
 | ISIC_0021904 | 0,26 | 0,27 | 0,52 | Baixo contraste e fundo saturado |
 
-- **Histograma unimodal (lesão pequena).** O Otsu sempre devolve um limiar, mesmo quando um dos modos quase não existe. Se a lesão ocupa poucos por cento da imagem (ISIC_0023936, ISIC_0019794), o termo ω₀ ω₁ (μ₀ − μ₁)² é maximizado dividindo a própria pele em duas partes (mais e menos saturada), e a lesão vai junto com metade da pele: sensibilidade 1,00 e especificidade baixa.
-- **A hipótese "lesão = mais saturada" não vale.** O canal S foi escolhido pela separação média, mas a polaridade é fixa. Pele avermelhada, sangue (ISIC_0020999) ou eritema são mais saturados que uma lesão marrom-clara ou acinzentada, e lesões quase pretas têm saturação baixa (S = (max − min)/max cai quando todos os canais são pequenos). Nesses casos o limiar separa a pele, não a lesão.
-- **Baixo contraste.** Em ISIC_0036247 e ISIC_0021904 as distribuições de lesão e pele no canal S se sobrepõem quase inteiramente. Nenhum limiar global em um único canal consegue separá-las; seria preciso textura ou informação espacial.
-- **Artefatos de aquisição.** A placa de contato com gel (ISIC_0012346) cria bordas e reflexos com saturação própria, que formam um terceiro modo no histograma.
+- **Lesão pequena** O Otsu sempre devolve um limiar, mesmo quando um dos modos quase não existe. Se a lesão ocupa pouca parte da imagem (ISIC_0023936, ISIC_0019794), a tendência é falhar, criando um segmento que pega uma parte muito grande da pele junto à lesão.
+- Pele avermelhada, sangue (ISIC_0020999) e lesões quase pretas. Nesses casos o limiar tende a separar a pele, não a lesão.
+- **Baixo contraste.** Em ISIC_0036247 e ISIC_0021904 as distribuições de lesão e pele no canal S se sobrepõem quase inteiramente.
 
 ![Piores casos - crescimento de regiões](resultados_segmentacao/piores_crescimento.png)
 
@@ -218,8 +217,7 @@ Essas falhas são tratadas parcialmente na Parte 3 (seleção da região central
 ## 12. Limitações
 
 - Canais e parâmetros foram escolhidos e comparados nas mesmas 100 imagens de validação; os valores desta parte são otimistas. A estimativa sem viés de otimização é a do teste, na Parte 4 (Dice 0,818 no pipeline completo, a 0,006 da validação).
-- A polaridade do Otsu é fixa por canal. Escolher o lado do limiar por imagem (por exemplo, o lado que menos toca a borda) é o próximo passo natural.
-- O crescimento de regiões usa uma única semente fixa no centro. Uma semente escolhida pelo próprio Otsu, ou várias sementes, resolveria as piores falhas, mas misturaria os dois métodos que esta parte compara.
+- O crescimento de regiões usa uma única semente fixa no centro. Uma semente escolhida com algum algoritmo, ou mesmo várias sementes, resolveria as piores falhas, mas misturaria os dois métodos que esta parte compara.
 
 ## 13. Arquivos gerados
 
